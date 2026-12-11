@@ -3,7 +3,8 @@ import { useInfiniteQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
 
 const supermarkets = [
-  { id: 'ah_nl', name: 'Albert Heijn' },
+  // Albert Heijn is hidden: AH blocks crawling, so its prices are stale.
+  // { id: 'ah_nl', name: 'Albert Heijn' },
   { id: 'jm_nl', name: 'Jumbo' },
   { id: 'lidl_nl', name: 'Lidl' },
   { id: 'aldi_nl', name: 'Aldi' },
