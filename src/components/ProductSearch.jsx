@@ -154,6 +154,20 @@ export default function ProductSearch() {
     })
   }
 
+  // "t/m 16 dec", "vanaf 18 dec" or "10 dec t/m 16 dec" for a promotion.
+  // Dates are inclusive YYYY-MM-DD shop days; parse them as local dates.
+  const formatBonusPeriod = (from, to) => {
+    const fmt = (d) =>
+      new Date(`${d}T00:00:00`).toLocaleDateString('nl-NL', {
+        day: 'numeric',
+        month: 'short',
+      })
+    const today = new Date().toISOString().slice(0, 10)
+    if (from && from > today) return to ? `${fmt(from)} t/m ${fmt(to)}` : `vanaf ${fmt(from)}`
+    if (to) return `t/m ${fmt(to)}`
+    return ''
+  }
+
   const formatDate = (dateString) => {
     if (!dateString) return ''
 
@@ -314,6 +328,16 @@ export default function ProductSearch() {
                           {item.value_note}
                         </span>
                       )}
+
+                    {item.is_bonus &&
+                      (item.bonus_valid_from || item.bonus_valid_to) && (
+                        <span
+                          className={styles.bonusPeriod}
+                          title={`Actie geldig ${item.bonus_valid_from ? `van ${item.bonus_valid_from} ` : ''}t/m ${item.bonus_valid_to || '?'}`}
+                        >
+                          {formatBonusPeriod(item.bonus_valid_from, item.bonus_valid_to)}
+                        </span>
+                      )}
                   </td>
 
                   <td className={styles.storeCell}>
@@ -332,6 +356,11 @@ export default function ProductSearch() {
                     <span className={styles.priceTag}>
                       €{item.lowest_price}
                     </span>
+                    {item.regular_price && (
+                      <s className={styles.regularPrice}>
+                        €{item.regular_price}
+                      </s>
+                    )}
                   </td>
 
                   <td className={styles.numericCell}>
