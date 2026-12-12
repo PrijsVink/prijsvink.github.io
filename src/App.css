@@ -120,3 +120,14 @@
     line-height: 1.5;
   }
 }
+
+.site-footer {
+  text-align: center;
+  font-size: 14px;
+  color: var(--text);
+  padding: 24px 16px 32px;
+}
+
+.site-footer a {
+  color: var(--accent);
+}

@@ -43,6 +43,12 @@ function App() {
       </section>
 
       <section id="spacer"></section>
+
+      <footer className="site-footer">
+        <a href="/privacy/">Privacy</a>
+        <span aria-hidden="true"> · </span>
+        <span>Geen cookies, geen trackers</span>
+      </footer>
     </>
   )
 }
