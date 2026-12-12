@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://www.prijsvink.xyz/sitemap.xml
+Sitemap: https://www.prijsvink.xyz/blog/sitemap-index.xml
