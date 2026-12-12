@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
 
 const supermarkets = [
@@ -13,6 +13,7 @@ const supermarkets = [
   { id: 'dirk_nl', name: 'Dirk' },
   { id: 'spar_nl', name: 'SPAR' },
   { id: 'vomar_nl', name: 'Vomar' },
+  { id: 'poiesz_nl', name: 'Poiesz' },
 ]
 
 const supermarketMap = Object.fromEntries(
@@ -136,6 +137,25 @@ export default function ProductSearch() {
         ? new Set()
         : new Set(supermarkets.map((store) => store.id)),
     )
+  }
+
+  // Deals of the week: the biggest grocery markdowns right now (API picks
+  // them once a day). Shown until the first search; a card searches it.
+  const { data: deals = [] } = useQuery({
+    queryKey: ['deals'],
+    queryFn: async () => {
+      const response = await fetch('https://api.prijsvink.xyz/api/v1/products/deals')
+      if (!response.ok) throw new Error('Failed to fetch deals')
+      return (await response.json()).data ?? []
+    },
+    staleTime: 1000 * 60 * 60,
+  })
+
+  const searchDeal = (deal) => {
+    const retailers = [...selectedRetailers].sort()
+    if (retailers.length === 0) return
+    setSearchTerm(deal.query)
+    setActiveSearch({ term: deal.query, retailers })
   }
 
   const handleExecuteSearch = (event) => {
@@ -282,6 +302,38 @@ export default function ProductSearch() {
           </div>
         </div>
       </form>
+
+      {!activeSearch && deals.length > 0 && (
+        <section className={styles.deals} aria-labelledby="deals-title">
+          <h2 id="deals-title" className={styles.dealsTitle}>Aanbiedingen van deze week</h2>
+          <div className={styles.dealsGrid}>
+            {deals.map((deal) => (
+              <button
+                key={`${deal.retailer}-${deal.title}`}
+                type="button"
+                className={styles.dealCard}
+                onClick={() => searchDeal(deal)}
+                aria-label={`Vergelijk ${deal.title}`}
+              >
+                <span className={styles.dealShop}>
+                  <span className={styles[`${deal.retailer}_logo`]} aria-hidden="true" />
+                  {supermarketMap[deal.retailer] ?? deal.retailer}
+                  <span className={styles.dealBadge}>-{deal.discount_pct}%</span>
+                </span>
+                <span className={styles.dealName}>{deal.title}</span>
+                {deal.unit_size && <span className={styles.dealMeta}>{deal.unit_size}</span>}
+                <span className={styles.dealPrices}>
+                  <strong>€ {deal.price.toFixed(2).replace('.', ',')}</strong>
+                  <s>€ {deal.regular_price.toFixed(2).replace('.', ',')}</s>
+                </span>
+                {deal.bonus_valid_to && (
+                  <span className={styles.dealMeta}>{formatBonusPeriod(null, deal.bonus_valid_to)}</span>
+                )}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       {isFetching && !isFetchingNextPage && (
         <p className={styles.statusMessage}>

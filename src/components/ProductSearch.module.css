@@ -353,6 +353,18 @@
   border-radius: 4px;
 }
 
+.poiesz_nl_logo {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-image: url('../assets/logos/poiesz.png');
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  vertical-align: middle;
+  border-radius: 4px;
+}
+
 @media (max-width: 768px) {
   .retailerGrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -440,4 +452,78 @@
   display: block;
   color: #777;
   font-size: 11px;
+}
+
+.deals {
+  margin-top: 28px;
+}
+
+.dealsTitle {
+  font-size: 1.1rem;
+  margin: 0 0 12px;
+}
+
+.dealsGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(190px, 1fr));
+  gap: 12px;
+}
+
+.dealCard {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  text-align: left;
+  padding: 12px;
+  border: 1px solid var(--border, #e5e4e7);
+  border-radius: 10px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.dealCard:hover,
+.dealCard:focus-visible {
+  border-color: var(--accent, #aa3bff);
+  box-shadow: var(--shadow, none);
+  outline: none;
+}
+
+.dealShop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+}
+
+.dealBadge {
+  margin-left: auto;
+  padding: 1px 6px;
+  border-radius: 6px;
+  background: #e53935;
+  color: #fff;
+  font-weight: 600;
+}
+
+.dealName {
+  font-size: 0.95rem;
+  line-height: 1.3;
+}
+
+.dealMeta {
+  font-size: 0.8rem;
+  color: var(--text, #6b6375);
+}
+
+.dealPrices {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.dealPrices s {
+  font-size: 0.8rem;
+  color: var(--text, #6b6375);
 }
