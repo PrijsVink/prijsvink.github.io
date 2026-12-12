@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="nl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy – PrijsVink</title>
+  <meta name="description" content="Welke gegevens PrijsVink verwerkt als je zoekt, waarom, en hoe lang." />
+  <link rel="canonical" href="https://prijsvink.xyz/privacy/" />
+  <link rel="icon" href="/favicon.png" />
+  <style>
+    :root { --text: #3d3846; --muted: #6b6375; --border: #e5e4e7; --accent: #aa3bff; color-scheme: light dark; }
+    @media (prefers-color-scheme: dark) { :root { --text: #e8e6ea; --muted: #a9a3b0; --border: #3a3640; } body { background: #16141a; } }
+    body { margin: 0; font: 17px/1.6 system-ui, 'Segoe UI', Roboto, sans-serif; color: var(--text); }
+    main { max-width: 720px; margin: 0 auto; padding: 32px 20px 64px; }
+    h1 { font-size: 1.8rem; margin: 0 0 4px; }
+    h2 { font-size: 1.15rem; margin: 32px 0 8px; }
+    p, li { margin: 0 0 10px; }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    a { color: var(--accent); }
+    table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
+    th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
+    hr { border: 0; border-top: 1px solid var(--border); margin: 40px 0 24px; }
+  </style>
+</head>
+<body>
+<main>
+  <p><a href="/">← PrijsVink</a></p>
+  <h1>Privacy</h1>
+  <p class="muted">Laatst bijgewerkt: 12 december 2026</p>
+
+  <p>PrijsVink vergelijkt supermarktprijzen. Je hebt geen account nodig en we
+  plaatsen geen cookies en geen trackers. Deze pagina legt uit welke gegevens
+  we wel verwerken als je zoekt.</p>
+
+  <h2>Wat we bewaren als je zoekt</h2>
+  <ul>
+    <li>Je zoekterm, het aantal resultaten, het gekozen supermarktfilter, de
+    paginanummer en hoe lang het zoeken duurde.</li>
+    <li>Een <strong>dagelijkse bezoekerscode</strong>: een versleutelde code
+    (HMAC-SHA256 met een geheime sleutel) gemaakt van je IP-adres, je browser
+    (user agent) en de datum. Je IP-adres zelf bewaren we niet. De code
+    verandert elke dag, dus we kunnen bezoeken niet over meerdere dagen aan
+    elkaar koppelen.</li>
+  </ul>
+
+  <h2>Waarom</h2>
+  <p>Om de zoekfunctie te verbeteren (bijvoorbeeld zoektermen zonder
+  resultaten vinden) en om te zien hoeveel mensen de site gebruiken. Je
+  IP-adres wordt daarnaast kort in het geheugen gebruikt om misbruik te
+  beperken (maximaal een paar zoekopdrachten per seconde). De grondslag is
+  ons gerechtvaardigd belang (artikel 6 lid 1 sub f AVG).</p>
+
+  <h2>Hoe lang</h2>
+  <ul>
+    <li>Losse zoekopdrachten met bezoekerscode: <strong>90 dagen</strong>, daarna
+    automatisch verwijderd.</li>
+    <li>Tellingen per dag en zoekterm (zonder bezoekerscode): bewaard, om
+    trends te zien.</li>
+  </ul>
+
+  <h2>Wie de gegevens verwerkt</h2>
+  <table>
+    <tr><th>Dienst</th><th>Waarvoor</th></tr>
+    <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Hosting van deze website</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>Beveiliging en doorsturen van verkeer naar de zoekdienst; opslag van de zoekgegevens (Cloudflare D1, regio West-Europa)</td></tr>
+    <tr><td>Render Services, Inc.</td><td>De zoekdienst (API)</td></tr>
+  </table>
+  <p>Deze bedrijven kunnen technische gegevens zoals je IP-adres verwerken
+  om hun dienst te leveren. Ze zijn gevestigd in de VS; doorgifte gebeurt op
+  basis van het EU-VS Data Privacy Framework of standaardcontractbepalingen.
+  We verkopen of delen geen gegevens met adverteerders.</p>
+
+  <h2>Prijzen en productinformatie</h2>
+  <p>De prijzen komen van de openbare websites van de supermarkten. Ze kunnen
+  afwijken van de prijs in de winkel. Links naar producten brengen je naar de
+  website van de supermarkt; daar geldt hun privacybeleid.</p>
+
+  <h2>Je rechten</h2>
+  <p>Je hebt recht op inzage, correctie, verwijdering en bezwaar. Omdat we je
+  IP-adres niet bewaren en de bezoekerscode niet terug te rekenen is, kunnen we
+  zoekopdrachten meestal niet aan jou koppelen. Vragen? Open een issue op
+  <a href="https://github.com/PrijsVink/prijsvink.github.io/issues">GitHub</a>
+  (let op: issues zijn openbaar, zet er geen persoonlijke gegevens in). Je kunt ook een klacht
+  indienen bij de <a href="https://autoriteitpersoonsgegevens.nl/">Autoriteit
+  Persoonsgegevens</a>.</p>
+
+  <hr />
+
+  <h2 lang="en">In English</h2>
+  <p lang="en">No account, no cookies, no trackers. When you search we store
+  the search text, result count, shop filter, page and timing, plus a daily
+  visitor code (HMAC of IP address, user agent and date with a secret key;
+  the IP address itself is not stored). Purpose: improving search and
+  counting usage (legitimate interest, GDPR Art. 6(1)(f)). Raw searches are
+  deleted after 90 days; daily counts per search term are kept. Processors:
+  GitHub Pages, Cloudflare (incl. D1, Western Europe), Render. Questions: open an issue on
+  <a href="https://github.com/PrijsVink/prijsvink.github.io/issues">GitHub</a>
+  (issues are public; do not include personal data).</p>
+</main>
+</body>
+</html>
