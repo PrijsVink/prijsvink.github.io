@@ -12,6 +12,7 @@ const supermarkets = [
   { id: 'hoogvliet_nl', name: 'Hoogvliet' },
   { id: 'dirk_nl', name: 'Dirk' },
   { id: 'spar_nl', name: 'SPAR' },
+  { id: 'vomar_nl', name: 'Vomar' },
 ]
 
 const supermarketMap = Object.fromEntries(
