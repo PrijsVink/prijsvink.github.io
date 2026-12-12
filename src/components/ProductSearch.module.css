@@ -341,6 +341,18 @@
   vertical-align: middle;
 }
 
+.vomar_nl_logo {
+  display: inline-block;
+  width: 24px;
+  height: 24px;
+  background-image: url('../assets/logos/vomar.png');
+  background-size: contain;
+  background-position: center;
+  background-repeat: no-repeat;
+  vertical-align: middle;
+  border-radius: 4px;
+}
+
 @media (max-width: 768px) {
   .retailerGrid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
