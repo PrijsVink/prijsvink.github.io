@@ -131,3 +131,14 @@
 .site-footer a {
   color: var(--accent);
 }
+
+.brand-receipt {
+  margin-top: 12px;
+  font-size: 17px;
+}
+
+.brand-receipt a {
+  color: var(--accent);
+  font-weight: 600;
+  text-decoration: none;
+}

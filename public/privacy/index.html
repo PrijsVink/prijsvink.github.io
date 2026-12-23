@@ -26,7 +26,7 @@
 <main>
   <p><a href="/">← PrijsVink</a></p>
   <h1>Privacy</h1>
-  <p class="muted">Laatst bijgewerkt: 12 december 2026</p>
+  <p class="muted">Laatst bijgewerkt: 23 december 2026</p>
 
   <p>PrijsVink vergelijkt supermarktprijzen. Je hebt geen account nodig en we
   plaatsen geen cookies en geen trackers. Deze pagina legt uit welke gegevens
@@ -50,6 +50,16 @@
   beperken (maximaal een paar zoekopdrachten per seconde). De grondslag is
   ons gerechtvaardigd belang (artikel 6 lid 1 sub f AVG).</p>
 
+  <h2>Kassabon checken</h2>
+  <p>Op <a href="/bon/">Check je kassabon</a> wordt de foto van je bon in je
+  eigen browser gelezen. De foto wordt niet verstuurd en niet bewaard. De
+  software voor tekstherkenning en de Nederlandse taaldata worden geladen van
+  jsDelivr (een openbaar CDN), net als een gewoon bestand. We sturen alleen de
+  productnamen naar de zoekdienst, in één verzoek, om prijzen te vinden. Die
+  namen worden niet bewaard en niet gelogd. Bedragen, datum, winkel en betaalgegevens van je bon
+  versturen we niet. Je productlijst blijft in je browser (localStorage) tot je
+  op Wissen klikt.</p>
+
   <h2>Hoe lang</h2>
   <ul>
     <li>Losse zoekopdrachten met bezoekerscode: <strong>90 dagen</strong>, daarna
@@ -64,6 +74,7 @@
     <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Hosting van deze website</td></tr>
     <tr><td>Cloudflare, Inc.</td><td>Beveiliging en doorsturen van verkeer naar de zoekdienst; opslag van de zoekgegevens (Cloudflare D1, regio West-Europa)</td></tr>
     <tr><td>Render Services, Inc.</td><td>De zoekdienst (API)</td></tr>
+    <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Levert de tekstherkenning voor de kassabonpagina, alleen als je die gebruikt</td></tr>
   </table>
   <p>Deze bedrijven kunnen technische gegevens zoals je IP-adres verwerken
   om hun dienst te leveren. Ze zijn gevestigd in de VS; doorgifte gebeurt op
@@ -91,7 +102,10 @@
   the search text, result count, shop filter, page and timing, plus a daily
   visitor code (HMAC of IP address, user agent and date with a secret key;
   the IP address itself is not stored). Purpose: improving search and
-  counting usage (legitimate interest, GDPR Art. 6(1)(f)). Raw searches are
+  counting usage (legitimate interest, GDPR Art. 6(1)(f)). The receipt page
+  reads your photo in your browser; the photo is never uploaded. Only the
+  product names are sent, to find prices; they are not stored or logged. The OCR software and Dutch language data
+  load from the jsDelivr CDN. Raw searches are
   deleted after 90 days; daily counts per search term are kept. Processors:
   GitHub Pages, Cloudflare (incl. D1, Western Europe), Render. Questions: open an issue on
   <a href="https://github.com/PrijsVink/prijsvink.github.io/issues">GitHub</a>

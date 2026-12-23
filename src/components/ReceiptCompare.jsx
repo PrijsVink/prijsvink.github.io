@@ -1,0 +1,397 @@
+import { useEffect, useRef, useState } from 'react'
+import styles from './ReceiptCompare.module.css'
+import logos from './ProductSearch.module.css'
+import { API_BASE, supermarketMap } from '../supermarkets'
+import {
+  formatEuro,
+  parseReceipt,
+  rankCandidates,
+  shopTotals,
+} from '../lib/receipt'
+
+const STORAGE_KEY = 'prijsvink.receipt.v1'
+// Most names the API accepts in one request.
+const BATCH_SIZE = 60
+
+// Most pixels on the canvas. iOS Safari draws nothing on a canvas over
+// ~16.7 M pixels, and a long receipt photo gets there quickly.
+const MAX_PIXELS = 12_000_000
+
+// Scale the photo to ~1800 px wide and make it grey: Tesseract reads small
+// receipt print better when it is larger, and colour only adds noise.
+async function prepareImage(file) {
+  const bitmap = await createImageBitmap(file)
+  const widthScale = Math.min(2.5, Math.max(1, 1800 / bitmap.width))
+  const scale = Math.min(widthScale, Math.sqrt(MAX_PIXELS / (bitmap.width * bitmap.height)))
+  const canvas = document.createElement('canvas')
+  canvas.width = Math.round(bitmap.width * scale)
+  canvas.height = Math.round(bitmap.height * scale)
+  const ctx = canvas.getContext('2d', { willReadFrequently: true })
+  ctx.filter = 'grayscale(1) contrast(1.4)'
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
+  bitmap.close?.()
+  return canvas
+}
+
+async function readReceipt(file, onProgress) {
+  // Loaded only when someone reads a receipt: tesseract.js and its Dutch
+  // language data are several MB.
+  const { createWorker, PSM } = await import('tesseract.js')
+  const worker = await createWorker('nld', 1, {
+    logger: (m) => {
+      if (m.status === 'recognizing text') onProgress(`Bon lezen… ${Math.round(m.progress * 100)}%`)
+      else if (m.status) onProgress('Tekstherkenning laden…')
+    },
+  })
+  try {
+    // Single column of text with lines of different sizes: fits receipts.
+    await worker.setParameters({
+      tessedit_pageseg_mode: PSM.SINGLE_COLUMN,
+      preserve_interword_spaces: '1',
+    })
+    const image = await prepareImage(file)
+    const { data } = await worker.recognize(image)
+    return data.text
+  } finally {
+    await worker.terminate()
+  }
+}
+
+// One request for many receipt lines. Only the names are sent: amounts
+// paid stay in the browser.
+async function matchNames(names) {
+  const response = await fetch(`${API_BASE}/receipt/match`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ items: names.map((name) => ({ name })) }),
+  })
+  if (response.status === 429) throw new Error('Even te veel verzoeken')
+  if (!response.ok) throw new Error(`Zoeken mislukt (${response.status})`)
+  return (await response.json()).data ?? []
+}
+
+function loadSaved() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY))
+    return Array.isArray(saved) ? saved : []
+  } catch {
+    return []
+  }
+}
+
+let nextLocalId = Date.now()
+
+// Quantity and price inputs keep what is typed (also "" while editing);
+// these turn them into numbers where they are used.
+const qtyOf = (item) => Math.max(1, Math.round(Number(item.qty)) || 1)
+const paidOf = (item) => Math.max(0, Number(String(item.paid).replace(',', '.')) || 0)
+const numeric = (item) => ({ ...item, qty: qtyOf(item), paid: paidOf(item) })
+const candidateKey = (c) => `${c.retailer}|${c.title}|${c.unit_size ?? ''}`
+const producten = (n) => `${n} ${n === 1 ? 'product' : 'producten'}`
+
+export default function ReceiptCompare() {
+  const [items, setItems] = useState(loadSaved)
+  const [text, setText] = useState('')
+  const [status, setStatus] = useState('')
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  // id -> { name, query, candidates (as the API sent them), choiceKey }
+  const [results, setResults] = useState({})
+  const fileRef = useRef(null)
+
+  useEffect(() => {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
+  }, [items])
+
+  const addParsed = (raw) => {
+    const parsed = parseReceipt(raw).map((item) => ({ ...item, id: nextLocalId++ }))
+    if (parsed.length === 0) {
+      setError('Geen producten met een prijs gevonden. Controleer de tekst of voeg producten zelf toe.')
+      return
+    }
+    setError('')
+    setItems(parsed)
+    setResults({})
+  }
+
+  const onFile = async (event) => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setBusy(true)
+    setError('')
+    try {
+      const raw = await readReceipt(file, setStatus)
+      setText(raw)
+      addParsed(raw)
+      setStatus('')
+    } catch (e) {
+      setStatus('')
+      setError(`De foto kon niet gelezen worden (${e.message}). Probeer een scherpere foto, of plak de tekst.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const updateItem = (id, patch) =>
+    setItems((list) => list.map((item) => (item.id === id ? { ...item, ...patch } : item)))
+  const removeItem = (id) => setItems((list) => list.filter((item) => item.id !== id))
+  const addItem = () =>
+    setItems((list) => [...list, { id: nextLocalId++, name: '', qty: 1, paid: '' }])
+
+  const compare = async () => {
+    setBusy(true)
+    setError('')
+    const todo = items.filter((item) => item.name.trim() && results[item.id]?.name !== item.name.trim())
+    try {
+      for (let start = 0; start < todo.length; start += BATCH_SIZE) {
+        const batch = todo.slice(start, start + BATCH_SIZE)
+        setStatus(`Prijzen zoeken voor ${todo.length} producten…`)
+        const matches = await matchNames(batch.map((item) => item.name.trim()))
+        setResults((r) => {
+          const next = { ...r }
+          batch.forEach((item, i) => {
+            const { query = '', candidates = [] } = matches[i] ?? {}
+            next[item.id] = { name: item.name.trim(), query, candidates, choiceKey: null }
+          })
+          return next
+        })
+      }
+      setStatus('')
+    } catch (e) {
+      setStatus('')
+      setError(`${e.message}. Probeer het zo nog eens; gevonden prijzen blijven staan.`)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  // Rank at render time, so a changed quantity or price paid counts at
+  // once. Results for a name that was edited since are not shown.
+  const rows = items.map((raw) => {
+    const item = numeric(raw)
+    const result = results[raw.id]
+    if (!result || result.name !== raw.name.trim()) return { item, id: raw.id, raw }
+    const candidates = rankCandidates(item, result.query, result.candidates)
+    const picked = result.choiceKey ? candidates.findIndex((c) => candidateKey(c) === result.choiceKey) : -1
+    return { item, id: raw.id, raw, query: result.query, candidates, choice: Math.max(0, picked), chosen: picked >= 0 }
+  })
+  const compared = rows.filter((row) => row.candidates)
+  const totals = shopTotals(compared)
+  const totalPaid = rows.reduce((sum, row) => sum + row.item.paid, 0)
+  // Savings count only rows with a price paid and a believable match: same
+  // size and price range, or a product the user picked from the list.
+  const counted = compared.filter((row) => {
+    const pick = row.candidates[row.choice]
+    return pick && row.item.paid > 0 && (pick.plausible || row.chosen)
+  })
+  const bestSum = counted.reduce(
+    (sum, row) => sum + row.candidates[row.choice].lowest_price * row.item.qty, 0)
+  const paidForFound = counted.reduce((sum, row) => sum + row.item.paid, 0)
+
+  return (
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <a href="/" className={styles.back}>← PrijsVink</a>
+        <h1>Check je kassabon</h1>
+        <p className={styles.lead}>
+          Maak een foto van je bon of plak de tekst. We zoeken per product de
+          laagste prijs en laten zien waar je boodschappen het goedkoopst zijn.
+        </p>
+        <p className={styles.privacy}>
+          De foto blijft op je apparaat: de tekst wordt in je browser gelezen.
+          Alleen de productnamen worden verstuurd om prijzen te zoeken; die bewaren we niet.
+        </p>
+      </header>
+
+      <section className={styles.input}>
+        <div className={styles.inputButtons}>
+          <button type="button" className={styles.primary} disabled={busy} onClick={() => fileRef.current?.click()}>
+            Foto van bon kiezen
+          </button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="image/*"
+            className={styles.hidden}
+            onChange={onFile}
+          />
+        </div>
+        <details className={styles.paste}>
+          <summary>Of plak de tekst van je bon</summary>
+          <textarea
+            value={text}
+            onChange={(e) => setText(e.target.value)}
+            rows={8}
+            placeholder={'AH HALFV MELK        1,19\n2 X 0,89\nBANANEN              1,79\nBONUS MELK          -0,30'}
+            aria-label="Tekst van de kassabon"
+          />
+          <button type="button" disabled={busy || !text.trim()} onClick={() => addParsed(text)}>
+            Tekst gebruiken
+          </button>
+        </details>
+      </section>
+
+      {status && <p className={styles.status} role="status">{status}</p>}
+      {error && <p className={styles.error} role="alert">{error}</p>}
+
+      {items.length > 0 && (
+        <section>
+          <h2>Jouw producten</h2>
+          <p className={styles.hint}>
+            Controleer de namen: schrijf afkortingen voluit (&quot;halfvolle melk&quot;
+            in plaats van &quot;HALFV MLK&quot;) voor betere resultaten.
+          </p>
+          <table className={styles.table}>
+            <thead>
+              <tr>
+                <th>Product</th>
+                <th className={styles.num}>Aantal</th>
+                <th className={styles.num}>Betaald</th>
+                <th>Goedkoopst gevonden</th>
+                <th aria-label="Verwijderen" />
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map(({ item, id, raw, candidates, choice = 0, chosen, query }) => {
+                const pick = candidates?.[choice]
+                const cost = pick ? pick.lowest_price * item.qty : null
+                const saving = cost != null && item.paid ? item.paid - cost : null
+                return (
+                  <tr key={id}>
+                    <td>
+                      <input
+                        className={styles.nameInput}
+                        value={raw.name}
+                        disabled={busy}
+                        onChange={(e) => updateItem(id, { name: e.target.value })}
+                        aria-label="Productnaam"
+                      />
+                    </td>
+                    <td className={styles.num}>
+                      <input
+                        className={styles.smallInput}
+                        type="number"
+                        min="1"
+                        value={raw.qty}
+                        onChange={(e) => updateItem(id, { qty: e.target.value })}
+                        aria-label="Aantal"
+                      />
+                    </td>
+                    <td className={styles.num}>
+                      <input
+                        className={styles.smallInput}
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={raw.paid}
+                        onChange={(e) => updateItem(id, { paid: e.target.value })}
+                        aria-label="Betaald in euro"
+                      />
+                    </td>
+                    <td className={styles.match}>
+                      {!candidates && <span className={styles.muted}>—</span>}
+                      {candidates?.length === 0 && (
+                        <span className={styles.muted}>Niet gevonden. Pas de naam aan.</span>
+                      )}
+                      {pick && (
+                        <>
+                          <select
+                            value={choice}
+                            onChange={(e) =>
+                              setResults((r) => ({
+                                ...r,
+                                [id]: { ...r[id], choiceKey: candidateKey(candidates[Number(e.target.value)]) },
+                              }))}
+                            aria-label={`Kies product voor ${item.name}`}
+                            title={`Gezocht op "${query}"`}
+                          >
+                            {candidates.slice(0, 12).map((c, i) => (
+                              <option key={`${c.retailer}-${c.title}-${i}`} value={i}>
+                                {formatEuro(c.lowest_price)} · {supermarketMap[c.retailer] ?? c.retailer} · {c.title}
+                                {c.unit_size ? ` (${c.unit_size})` : ''}
+                              </option>
+                            ))}
+                          </select>
+                          <span className={styles.matchLine}>
+                            <span className={logos[`${pick.retailer}_logo`]} aria-hidden="true" />
+                            {formatEuro(cost)}
+                            {pick.is_bonus && <span className={styles.bonus}>actie</span>}
+                            {saving != null && saving > 0.005 && (
+                              <span className={styles.saving}>−{formatEuro(saving)}</span>
+                            )}
+                            {!pick.plausible && !chosen && (
+                              <span className={styles.warn} title="De prijs wijkt veel af van wat je betaalde: mogelijk een andere verpakking.">
+                                andere maat?
+                              </span>
+                            )}
+                          </span>
+                        </>
+                      )}
+                    </td>
+                    <td>
+                      <button type="button" className={styles.remove} onClick={() => removeItem(id)} aria-label={`Verwijder ${item.name}`}>
+                        ×
+                      </button>
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+          <div className={styles.actions}>
+            <button type="button" onClick={addItem} disabled={busy}>Product toevoegen</button>
+            <button type="button" className={styles.primary} onClick={compare} disabled={busy || items.length === 0}>
+              Vergelijk prijzen
+            </button>
+            <button type="button" onClick={() => { setItems([]); setResults({}); setText('') }} disabled={busy}>
+              Wissen
+            </button>
+          </div>
+        </section>
+      )}
+
+      {compared.length > 0 && (
+        <section className={styles.summary}>
+          <h2>Resultaat</h2>
+          <p>
+            Betaald: <strong>{formatEuro(totalPaid)}</strong>.{' '}
+            {bestSum > 0 && (
+              <>
+                {producten(counted.length)} met een goede match {counted.length === 1 ? 'kost' : 'kosten'} <strong>{formatEuro(bestSum)}</strong>
+                {paidForFound - bestSum > 0.005 && (
+                  <> — <span className={styles.saving}>{formatEuro(paidForFound - bestSum)} goedkoper</span> dan je
+                  voor {counted.length === 1 ? 'hetzelfde product' : `dezelfde ${producten(counted.length)}`} betaalde</>
+                )}
+                . Dat is als je elk product bij de goedkoopste winkel koopt.
+              </>
+            )}
+          </p>
+
+          {totals.length > 0 && (
+            <>
+              <h3>Per supermarkt</h3>
+              <ul className={styles.shops}>
+                {totals.map((t) => (
+                  <li key={t.shop}>
+                    <span className={logos[`${t.shop}_logo`]} aria-hidden="true" />
+                    <strong>{supermarketMap[t.shop] ?? t.shop}</strong>
+                    <span>{formatEuro(t.cost)}</span>
+                    <span className={styles.muted}>
+                      {t.items} van {producten(compared.length)} · jij betaalde {formatEuro(t.paid)} hiervoor
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          <p className={styles.muted}>
+            Prijzen komen van de websites van de supermarkten en kunnen afwijken in
+            de winkel. Een product op je bon is niet altijd precies hetzelfde als
+            het gevonden product: controleer merk en verpakking.
+          </p>
+        </section>
+      )}
+    </div>
+  )
+}

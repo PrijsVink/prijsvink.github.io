@@ -32,6 +32,9 @@ function App() {
         <p className="brand-tagline">
           Vergelijk supermarktprijzen en vind de beste aanbiedingen.
         </p>
+        <p className="brand-receipt">
+          <a href="/bon/">Check je kassabon →</a> waar waren je boodschappen goedkoper?
+        </p>
       </section>
       <section id="center">
         {/* <div>
