@@ -299,3 +299,53 @@
 .shops li.ownShop {
   background: var(--accent-bg);
 }
+
+.planChoice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.page .planChoice .planActive {
+  background: var(--accent-bg);
+  border-color: var(--accent);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.planTotal {
+  font-size: 18px;
+  color: var(--text-h);
+}
+
+.planStores,
+.planLines {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.planStores > li {
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.planStoreHead {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-h);
+}
+
+.planSubtotal {
+  margin-left: auto;
+  font-weight: 600;
+}
+
+.planLines li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 4px 0 0 32px;
+  font-size: 14px;
+}

@@ -8,6 +8,7 @@ import {
   parseReceipt,
   rankCandidates,
   shopTotals,
+  shoppingPlan,
 } from '../lib/receipt'
 
 const STORAGE_KEY = 'prijsvink.receipt.v1'
@@ -110,6 +111,8 @@ export default function ReceiptCompare() {
   const [results, setResults] = useState({})
   // Where the receipt is from: detected from its text, the user can change it.
   const [receiptShop, setReceiptShop] = useState(() => localStorage.getItem(SHOP_KEY) ?? '')
+  // Shopping plan: at most this many shops (Infinity: no limit).
+  const [maxShops, setMaxShops] = useState(Infinity)
   const fileRef = useRef(null)
 
   useEffect(() => {
@@ -196,15 +199,9 @@ export default function ReceiptCompare() {
   const compared = rows.filter((row) => row.candidates)
   const totals = shopTotals(compared)
   const totalPaid = rows.reduce((sum, row) => sum + row.item.paid, 0)
-  // Savings count only rows with a price paid and a believable match: same
-  // size and price range, or a product the user picked from the list.
-  const counted = compared.filter((row) => {
-    const pick = row.candidates[row.choice]
-    return pick && row.item.paid > 0 && (pick.plausible || row.chosen)
-  })
-  const bestSum = counted.reduce(
-    (sum, row) => sum + row.candidates[row.choice].lowest_price * row.item.qty, 0)
-  const paidForFound = counted.reduce((sum, row) => sum + row.item.paid, 0)
+  // Where to buy for the lowest total. Only rows with a price paid and a
+  // believable match (same size and price range, or picked by the user).
+  const plan = shoppingPlan(compared, maxShops)
 
   return (
     <div className={styles.page}>
@@ -383,18 +380,83 @@ export default function ReceiptCompare() {
         <section className={styles.summary}>
           <h2>Resultaat</h2>
           <p>
-            Betaald: <strong>{formatEuro(totalPaid)}</strong>.{' '}
-            {bestSum > 0 && (
-              <>
-                {producten(counted.length)} met een goede match {counted.length === 1 ? 'kost' : 'kosten'} <strong>{formatEuro(bestSum)}</strong>
-                {paidForFound - bestSum > 0.005 && (
-                  <> — <span className={styles.saving}>{formatEuro(paidForFound - bestSum)} goedkoper</span> dan je
-                  voor {counted.length === 1 ? 'hetzelfde product' : `dezelfde ${producten(counted.length)}`} betaalde</>
-                )}
-                . Dat is als je elk product bij de goedkoopste winkel koopt.
-              </>
-            )}
+            Betaald: <strong>{formatEuro(totalPaid)}</strong>.
           </p>
+
+          <h3>Winkelplan</h3>
+          <div className={styles.planChoice} role="group" aria-label="Aantal winkels">
+            {[1, 2, 3, Infinity].map((n) => (
+              <button
+                key={n}
+                type="button"
+                className={maxShops === n ? styles.planActive : undefined}
+                aria-pressed={maxShops === n}
+                onClick={() => setMaxShops(n)}
+              >
+                {n === Infinity ? 'Alle winkels' : n === 1 ? '1 winkel' : `max. ${n} winkels`}
+              </button>
+            ))}
+          </div>
+          {plan.stores.length === 0 ? (
+            <p className={styles.muted}>
+              Geen goedkopere producten gevonden voor de producten met een prijs
+              op je bon.
+            </p>
+          ) : (
+            <>
+              <p className={styles.planTotal}>
+                Totaal <strong>{formatEuro(plan.total)}</strong> in plaats van{' '}
+                {formatEuro(plan.paid)}:{' '}
+                <span className={styles.saving}>
+                  je bespaart {formatEuro(plan.saving)} ({Math.round((plan.saving / plan.paid) * 100)}%)
+                </span>
+              </p>
+              <ul className={styles.planStores}>
+                {plan.stores.map((store) => (
+                  <li key={store.shop}>
+                    <div className={styles.planStoreHead}>
+                      <span className={logos[`${store.shop}_logo`]} aria-hidden="true" />
+                      <strong>{supermarketMap[store.shop] ?? store.shop}</strong>
+                      {store.shop === receiptShop && <span className={styles.own}>jouw winkel</span>}
+                      <span className={styles.planSubtotal}>{formatEuro(store.subtotal)}</span>
+                    </div>
+                    <ul className={styles.planLines}>
+                      {store.lines.map(({ item, candidate, cost }) => (
+                        <li key={`${item.id}-${candidate.title}`}>
+                          <span>
+                            {item.qty > 1 ? `${item.qty}× ` : ''}{candidate.title}
+                            {candidate.unit_size ? ` (${candidate.unit_size})` : ''}
+                            {candidate.is_bonus && <span className={styles.bonus}>actie</span>}
+                          </span>
+                          <span className={styles.num}>
+                            {formatEuro(cost)} <s className={styles.muted}>{formatEuro(item.paid)}</s>
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </li>
+                ))}
+              </ul>
+              {plan.kept.length > 0 && (
+                <p className={styles.muted}>
+                  Zelfde prijs als op je bon (geen goedkoper alternatief
+                  {maxShops !== Infinity ? ' in deze winkels' : ''}):{' '}
+                  {plan.kept.map((item) => item.name).join(', ')}.
+                </p>
+              )}
+              {plan.stores.some((store) => store.lines.some((l) => l.candidate.is_bonus)) && (
+                <p className={styles.muted}>
+                  Producten met &quot;actie&quot; zijn alleen zo goedkoop zolang de actie loopt.
+                </p>
+              )}
+            </>
+          )}
+          {compared.some((row) => row.item.paid <= 0) && (
+            <p className={styles.muted}>
+              Producten zonder betaalde prijs tellen niet mee in het winkelplan.
+            </p>
+          )}
+
           {receiptShop && !supermarketMap[receiptShop] && (
             <p className={styles.muted}>
               Van {shopName(receiptShop)} hebben we geen actuele prijzen, dus we

@@ -1,7 +1,7 @@
 // Run: node --test src/lib/
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals } from './receipt.js'
+import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals, shoppingPlan } from './receipt.js'
 
 test('parses an AH-style receipt with quantity, bonus and totals', () => {
   const items = parseReceipt(`
@@ -132,4 +132,29 @@ test('detects the shop from the header or a distinctive footer', () => {
   assert.equal(detectShop('Dirk van den Broek\nMELK 0,99'), 'dirk_nl')
   assert.equal(detectShop('BANANEN 1,19\nMELK 0,99\nAPPELS 2,00\nKAAS 4,00\nBROOD 2,00\nEIEREN 2,00\nPLUS SNOEP 1,00'), null)
   assert.equal(detectShop('melk 0,99'), null)
+})
+
+test('shopping plan: cheapest split over at most N shops', () => {
+  const c = (retailer, price) => ({ retailer, title: retailer, lowest_price: price, plausible: true, score: 1 })
+  const rows = [
+    { item: { name: 'melk', qty: 2, paid: 2.0 }, candidates: [c('lidl_nl', 0.8), c('dirk_nl', 0.9)] },
+    { item: { name: 'kaas', qty: 1, paid: 5.0 }, candidates: [c('dirk_nl', 3.0), c('lidl_nl', 4.5)] },
+    { item: { name: 'thee', qty: 1, paid: 1.0 }, candidates: [c('spar_nl', 0.5)] },
+    { item: { name: 'brood', qty: 1, paid: 1.5 }, candidates: [c('lidl_nl', 2.0)] }, // dearer: keep
+    { item: { name: 'handmatig', qty: 1, paid: 0 }, candidates: [c('lidl_nl', 1.0)] }, // no price paid
+  ]
+  const all = shoppingPlan(rows)
+  assert.equal(all.paid, 9.5)
+  assert.deepEqual(all.stores.map((s) => s.shop), ['dirk_nl', 'lidl_nl', 'spar_nl'])
+  assert.equal(Math.round(all.total * 100), 160 + 300 + 50 + 150)
+  assert.deepEqual(all.kept.map((i) => i.name), ['brood'])
+
+  const one = shoppingPlan(rows, 1)
+  assert.deepEqual(one.stores.map((s) => s.shop), ['dirk_nl']) // 1.80 + 3.00 beats Lidl 1.60 + 4.50
+  assert.equal(Math.round(one.total * 100), 180 + 300 + 100 + 150)
+
+  const two = shoppingPlan(rows, 2)
+  // Dirk + SPAR (1.80 + 3.00 + 0.50 + 1.50) beats Lidl + Dirk (1.60 + 3.00 + 1.00 + 1.50)
+  assert.deepEqual(two.stores.map((s) => s.shop).sort(), ['dirk_nl', 'spar_nl'])
+  assert.equal(Math.round(two.total * 100), 180 + 300 + 50 + 150)
 })

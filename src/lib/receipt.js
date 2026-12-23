@@ -272,5 +272,100 @@ export function shopTotals(rows) {
   return Object.values(totals).sort((a, b) => b.items - a.items || (a.cost - a.paid) - (b.cost - b.paid))
 }
 
+/**
+ * Best believable candidate per shop for one row: a plausible match with
+ * most query words, or the product the user picked (always kept).
+ */
+function optionsPerShop(row) {
+  const options = {}
+  for (const c of row.candidates) {
+    if (!c.plausible || c.score < 0.5) continue
+    if (!options[c.retailer] || c.lowest_price < options[c.retailer].lowest_price) options[c.retailer] = c
+  }
+  if (row.chosen) {
+    const pick = row.candidates[row.choice ?? 0]
+    if (pick) options[pick.retailer] = pick
+  }
+  return options
+}
+
+/** Every set of 1..max shops from the list. */
+function shopSets(shops, max) {
+  const sets = []
+  const walk = (start, set) => {
+    if (set.length > 0) sets.push(set)
+    if (set.length === max) return
+    for (let i = start; i < shops.length; i++) walk(i + 1, [...set, shops[i]])
+  }
+  walk(0, [])
+  return sets
+}
+
+/**
+ * Where to buy the receipt's products for the lowest total, using at most
+ * `maxShops` shops (Infinity: any number). Only rows with a price paid
+ * count, so the saving compares like with like. A product no chosen shop
+ * has a believable match for stays at the price paid ("kept").
+ *
+ * Returns { stores: [{ shop, lines: [{ item, candidate, cost }], subtotal }],
+ *           kept: [item], total, paid, saving }.
+ */
+export function shoppingPlan(rows, maxShops = Infinity) {
+  const entries = rows
+    .filter((row) => row.candidates && row.item.paid > 0)
+    .map((row) => ({ item: row.item, options: optionsPerShop(row) }))
+  const paid = entries.reduce((sum, e) => sum + e.item.paid, 0)
+  const shops = [...new Set(entries.flatMap((e) => Object.keys(e.options)))].sort()
+
+  const evaluate = (set) => {
+    const lines = []
+    const kept = []
+    let total = 0
+    for (const { item, options } of entries) {
+      let best = null
+      for (const shop of set) {
+        const c = options[shop]
+        if (c && (!best || c.lowest_price < best.lowest_price)) best = c
+      }
+      // A product is moved only when it is cheaper there.
+      const cost = best ? best.lowest_price * (item.qty || 1) : Infinity
+      if (best && cost < item.paid) {
+        lines.push({ item, candidate: best, cost })
+        total += cost
+      } else {
+        kept.push(item)
+        total += item.paid
+      }
+    }
+    return { lines, kept, total, used: new Set(lines.map((l) => l.candidate.retailer)).size }
+  }
+
+  let best = evaluate([])
+  if (shops.length > 0) {
+    // Any number of shops: the cheapest shop per product is optimal.
+    const sets = maxShops >= shops.length ? [shops] : shopSets(shops, maxShops)
+    for (const set of sets) {
+      const plan = evaluate(set)
+      if (plan.total < best.total - 0.0001 || (Math.abs(plan.total - best.total) < 0.0001 && plan.used < best.used)) {
+        best = plan
+      }
+    }
+  }
+
+  const stores = {}
+  for (const line of best.lines) {
+    const store = (stores[line.candidate.retailer] ??= { shop: line.candidate.retailer, lines: [], subtotal: 0 })
+    store.lines.push(line)
+    store.subtotal += line.cost
+  }
+  return {
+    stores: Object.values(stores).sort((a, b) => b.subtotal - a.subtotal),
+    kept: best.kept,
+    total: best.total,
+    paid,
+    saving: paid - best.total,
+  }
+}
+
 export const formatEuro = (value) =>
   `€ ${(Math.round(value * 100) / 100).toFixed(2).replace('.', ',')}`
