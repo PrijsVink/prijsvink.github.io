@@ -1,4 +1,4 @@
-// Run: node --test src/lib/
+// Run: node --test src/lib/*.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals, shoppingPlan } from './receipt.js'

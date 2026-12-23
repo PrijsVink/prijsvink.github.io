@@ -3,9 +3,21 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
 import { supermarkets, supermarketMap } from '../supermarkets'
 
+// A link such as /?q=hagelslag (from the price game) starts a search right away.
+const initialQuery = () => {
+  try {
+    return (new URLSearchParams(window.location.search).get('q') ?? '').trim().slice(0, 100)
+  } catch {
+    return ''
+  }
+}
+
 export default function ProductSearch() {
-  const [searchTerm, setSearchTerm] = useState('')
-  const [activeSearch, setActiveSearch] = useState(null)
+  const [searchTerm, setSearchTerm] = useState(initialQuery)
+  const [activeSearch, setActiveSearch] = useState(() => {
+    const term = initialQuery()
+    return term ? { term, retailers: supermarkets.map((store) => store.id).sort() } : null
+  })
 
   const [selectedRetailers, setSelectedRetailers] = useState(
     () => new Set(supermarkets.map((store) => store.id)),

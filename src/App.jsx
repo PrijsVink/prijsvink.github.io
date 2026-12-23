@@ -35,6 +35,9 @@ function App() {
         <p className="brand-receipt">
           <a href="/bon/">Check je kassabon →</a> waar waren je boodschappen goedkoper?
         </p>
+        <p className="brand-receipt">
+          <a href="/raad/">Raad de prijs →</a> elke dag één product: weet jij wat het kost?
+        </p>
       </section>
       <section id="center">
         {/* <div>

@@ -3,7 +3,7 @@ import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
-// Two pages: the search (/) and the receipt check (/bon/).
+// Pages: the search (/), the receipt check (/bon/) and the price game (/raad/).
 export default defineConfig({
   plugins: [react()],
   base: '/',
@@ -12,6 +12,7 @@ export default defineConfig({
       input: {
         main: resolve(import.meta.dirname, 'index.html'),
         bon: resolve(import.meta.dirname, 'bon/index.html'),
+        raad: resolve(import.meta.dirname, 'raad/index.html'),
       },
     },
   },
