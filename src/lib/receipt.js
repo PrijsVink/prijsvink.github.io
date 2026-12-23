@@ -142,6 +142,39 @@ export function parseReceipt(text) {
   return items.map(({ paidCents, ...item }) => ({ ...item, paid: paidCents / 100 }))
 }
 
+// Shop names as receipts print them. Header lines are checked first:
+// product lines can contain "plus" or "dirk" too.
+const SHOP_PATTERNS = [
+  ['ah_nl', /albert\s*heijn|\bah\.nl\b|\bah to go\b/i],
+  ['jm_nl', /\bjumbo\b/i],
+  ['lidl_nl', /\blidl\b/i],
+  ['aldi_nl', /\baldi\b/i],
+  ['dekamarkt_nl', /\bdeka\s*markt\b|\bdekamarkt\b/i],
+  ['dirk_nl', /dirk van den broek|\bdirk\b/i],
+  ['hoogvliet_nl', /\bhoogvliet\b/i],
+  ['spar_nl', /\bspar\b/i],
+  ['vomar_nl', /\bvomar\b/i],
+  ['poiesz_nl', /\bpoiesz\b/i],
+  ['plus_nl', /\bplus\b/i],
+  ['oriental_nl', /amazing\s*oriental|orientalwebshop/i],
+]
+// Names that are unique enough to trust anywhere on the receipt (the
+// footer often has "www.ah.nl" or "Bedankt voor uw bezoek aan Jumbo").
+const SHOP_ANYWHERE = new Set(['ah_nl', 'jm_nl', 'lidl_nl', 'aldi_nl', 'dekamarkt_nl', 'hoogvliet_nl', 'vomar_nl', 'poiesz_nl', 'oriental_nl'])
+
+/** The shop a receipt is from (retailer id), or null when unclear. */
+export function detectShop(text) {
+  const lines = text.split(/\r?\n/).map((l) => l.trim()).filter(Boolean)
+  const find = (part, allowed) => {
+    for (const [id, re] of SHOP_PATTERNS) {
+      if (allowed(id) && part.some((l) => re.test(l))) return id
+    }
+    return null
+  }
+  return find(lines.slice(0, 6), () => true)
+    ?? find(lines, (id) => SHOP_ANYWHERE.has(id))
+}
+
 const titleWords = (title) => title.toLowerCase().split(/[^a-z0-9à-ÿ]+/).filter(Boolean)
 // Rough Dutch stem: no plural/inflection ending, no doubled vowel, so
 // banaan/bananen, tomaat/tomaten, peer/peren and halfvol/halfvolle meet.

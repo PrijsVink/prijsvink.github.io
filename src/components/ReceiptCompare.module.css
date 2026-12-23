@@ -267,3 +267,35 @@
     grid-column: 2 / -1;
   }
 }
+
+.shopPicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 8px;
+  font-size: 15px;
+}
+
+.shopPicker select {
+  padding: 4px 6px;
+  font: inherit;
+}
+
+.shopName {
+  font-weight: 500;
+  color: var(--text);
+}
+
+.own {
+  margin-left: 6px;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.shops li.ownShop {
+  background: var(--accent-bg);
+}

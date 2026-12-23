@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './ReceiptCompare.module.css'
 import logos from './ProductSearch.module.css'
-import { API_BASE, supermarketMap } from '../supermarkets'
+import { API_BASE, supermarketMap, supermarkets } from '../supermarkets'
 import {
+  detectShop,
   formatEuro,
   parseReceipt,
   rankCandidates,
@@ -10,6 +11,16 @@ import {
 } from '../lib/receipt'
 
 const STORAGE_KEY = 'prijsvink.receipt.v1'
+const SHOP_KEY = 'prijsvink.receipt.shop.v1'
+
+// Shops a receipt can be from: the shops we compare, plus shops whose
+// prices we do not have (AH blocks crawling, PLUS uses bot protection).
+const RECEIPT_SHOPS = [
+  { id: 'ah_nl', name: 'Albert Heijn' },
+  ...supermarkets,
+  { id: 'plus_nl', name: 'PLUS' },
+]
+const shopName = (id) => RECEIPT_SHOPS.find((s) => s.id === id)?.name ?? id
 // Most names the API accepts in one request.
 const BATCH_SIZE = 60
 
@@ -97,11 +108,16 @@ export default function ReceiptCompare() {
   const [busy, setBusy] = useState(false)
   // id -> { name, query, candidates (as the API sent them), choiceKey }
   const [results, setResults] = useState({})
+  // Where the receipt is from: detected from its text, the user can change it.
+  const [receiptShop, setReceiptShop] = useState(() => localStorage.getItem(SHOP_KEY) ?? '')
   const fileRef = useRef(null)
 
   useEffect(() => {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(items))
   }, [items])
+  useEffect(() => {
+    localStorage.setItem(SHOP_KEY, receiptShop)
+  }, [receiptShop])
 
   const addParsed = (raw) => {
     const parsed = parseReceipt(raw).map((item) => ({ ...item, id: nextLocalId++ }))
@@ -112,6 +128,7 @@ export default function ReceiptCompare() {
     setError('')
     setItems(parsed)
     setResults({})
+    setReceiptShop(detectShop(raw) ?? '')
   }
 
   const onFile = async (event) => {
@@ -238,6 +255,15 @@ export default function ReceiptCompare() {
       {items.length > 0 && (
         <section>
           <h2>Jouw producten</h2>
+          <label className={styles.shopPicker}>
+            Bon van{' '}
+            <select value={receiptShop} onChange={(e) => setReceiptShop(e.target.value)}>
+              <option value="">onbekende winkel</option>
+              {RECEIPT_SHOPS.map((shop) => (
+                <option key={shop.id} value={shop.id}>{shop.name}</option>
+              ))}
+            </select>
+          </label>
           <p className={styles.hint}>
             Controleer de namen: schrijf afkortingen voluit (&quot;halfvolle melk&quot;
             in plaats van &quot;HALFV MLK&quot;) voor betere resultaten.
@@ -315,7 +341,9 @@ export default function ReceiptCompare() {
                           </select>
                           <span className={styles.matchLine}>
                             <span className={logos[`${pick.retailer}_logo`]} aria-hidden="true" />
+                            <span className={styles.shopName}>{supermarketMap[pick.retailer] ?? pick.retailer}</span>
                             {formatEuro(cost)}
+                            {pick.retailer === receiptShop && <span className={styles.own}>jouw winkel</span>}
                             {pick.is_bonus && <span className={styles.bonus}>actie</span>}
                             {saving != null && saving > 0.005 && (
                               <span className={styles.saving}>−{formatEuro(saving)}</span>
@@ -344,7 +372,7 @@ export default function ReceiptCompare() {
             <button type="button" className={styles.primary} onClick={compare} disabled={busy || items.length === 0}>
               Vergelijk prijzen
             </button>
-            <button type="button" onClick={() => { setItems([]); setResults({}); setText('') }} disabled={busy}>
+            <button type="button" onClick={() => { setItems([]); setResults({}); setText(''); setReceiptShop('') }} disabled={busy}>
               Wissen
             </button>
           </div>
@@ -367,15 +395,24 @@ export default function ReceiptCompare() {
               </>
             )}
           </p>
+          {receiptShop && !supermarketMap[receiptShop] && (
+            <p className={styles.muted}>
+              Van {shopName(receiptShop)} hebben we geen actuele prijzen, dus we
+              vergelijken met wat je op de bon betaalde.
+            </p>
+          )}
 
           {totals.length > 0 && (
             <>
               <h3>Per supermarkt</h3>
               <ul className={styles.shops}>
                 {totals.map((t) => (
-                  <li key={t.shop}>
+                  <li key={t.shop} className={t.shop === receiptShop ? styles.ownShop : undefined}>
                     <span className={logos[`${t.shop}_logo`]} aria-hidden="true" />
-                    <strong>{supermarketMap[t.shop] ?? t.shop}</strong>
+                    <strong>
+                      {supermarketMap[t.shop] ?? t.shop}
+                      {t.shop === receiptShop && <span className={styles.own}>jouw winkel</span>}
+                    </strong>
                     <span>{formatEuro(t.cost)}</span>
                     <span className={styles.muted}>
                       {t.items} van {producten(compared.length)} · jij betaalde {formatEuro(t.paid)} hiervoor

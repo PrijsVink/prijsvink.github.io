@@ -1,7 +1,7 @@
 // Run: node --test src/lib/
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { parseReceipt, parseSize, rankCandidates, shopTotals } from './receipt.js'
+import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals } from './receipt.js'
 
 test('parses an AH-style receipt with quantity, bonus and totals', () => {
   const items = parseReceipt(`
@@ -123,4 +123,13 @@ test('singular and plural count as the same word', () => {
   ])
   assert.equal(ranked[0].retailer, 'spar_nl')
   assert.equal(ranked[0].score, 1)
+})
+
+test('detects the shop from the header or a distinctive footer', () => {
+  assert.equal(detectShop('ALBERT HEIJN\nAmsterdam\nAH HALFV MELK 1,19'), 'ah_nl')
+  assert.equal(detectShop('Bananen 1,19\nPLUS PAPRIKA 1,49\nTOTAAL 2,68\nBedankt bij Jumbo'), 'jm_nl')
+  assert.equal(detectShop('Lidl Nederland GmbH\nBananen 1,19'), 'lidl_nl')
+  assert.equal(detectShop('Dirk van den Broek\nMELK 0,99'), 'dirk_nl')
+  assert.equal(detectShop('BANANEN 1,19\nMELK 0,99\nAPPELS 2,00\nKAAS 4,00\nBROOD 2,00\nEIEREN 2,00\nPLUS SNOEP 1,00'), null)
+  assert.equal(detectShop('melk 0,99'), null)
 })
