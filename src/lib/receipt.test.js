@@ -158,3 +158,77 @@ test('shopping plan: cheapest split over at most N shops', () => {
   assert.deepEqual(two.stores.map((s) => s.shop).sort(), ['dirk_nl', 'spar_nl'])
   assert.equal(Math.round(two.total * 100), 180 + 300 + 50 + 150)
 })
+
+test('OCR from photos: junk at line starts, digit misreads, nothing after the total', () => {
+  const items = parseReceipt(`ee 1 BROCCOLI LOS 2,50 1,34 1
+\\ B BLOEMKOOL 1,89 1,89 1
+4 1 HOOGVLIET KIP SUPREM 9:99 9,99 1
+E Bananen 1,48
+B 1,284 kg x 1,15 EUR
+& Te betalen 5art. 14,70
+pen 12,03`)
+  assert.deepEqual(items.map(({ name, qty, paid }) => [name, qty, paid]), [
+    ['BROCCOLI LOS', 1, 1.34],
+    ['BLOEMKOOL', 1, 1.89],
+    ['HOOGVLIET KIP SUPREM', 1, 9.99],
+    ['Bananen', 1, 1.48],
+  ])
+})
+
+test('amount column a line off (creased photo) is put back with quantity x unit price', () => {
+  // OCR joined each product with the amount of the product below it.
+  const items = parseReceipt(`Aant Omschrijving Prijs Bedrag 1,34
+1 BROCCOLI LOS 2,50 1,89
+1 BLOEMKOOL 1,89 1,44
+3 HOOGVLIET CROISSANT 0,48 -0,44
+KORTING BAKE-OFF BROODJES 0,97
+1 HOOGVLIET FRIKANDELB 0,97 0,59
+1 HOOGVLIET KANEELSUIS 0,59 9,99
+1 HOOGVLIET KIP SUPREM 9,99 18,20
+4 GEROOKTE ZALM 4,55 -9,10
+1+1 GRATIS GEROOKTE ZALMFILET
+20 Totaal 48,50`)
+  assert.deepEqual(items.map(({ name, qty, paid }) => [name, qty, paid]), [
+    ['BROCCOLI LOS', 1, 1.34],
+    ['BLOEMKOOL', 1, 1.89],
+    ['HOOGVLIET CROISSANT', 3, 1],
+    ['HOOGVLIET FRIKANDELB', 1, 0.97],
+    ['HOOGVLIET KANEELSUIS', 1, 0.59],
+    ['HOOGVLIET KIP SUPREM', 1, 9.99],
+    ['GEROOKTE ZALM', 4, 9.1],
+  ])
+})
+
+test('Lidl logo as OCR reads it', () => {
+  assert.equal(detectShop('LoDL\nRotterdam WC Binnenhof\nBananen 1,83'), 'lidl_nl')
+  assert.equal(detectShop('LeDL\nRotterdam\nKersen 1,99'), 'lidl_nl')
+  assert.equal(detectShop('Synagoge-passage 5\nMini pitabroodjes 0,99\nKopie\nDownload de Lid] Plus app!'), 'lidl_nl')
+})
+
+test('a discount does not go to another product of the same house brand', () => {
+  const items = parseReceipt(`1 HOOGVLIET KANEELSUIS 0,59 0,59 1
+1 TEDS BAMI 5,99 5,99 1
+KORTING HOOGVLIET BAMI -1,01 1
+1 HOOGVLIET FRIKANDELB 0,97 0971
+Totaal 6,54`)
+  assert.deepEqual(items.map(({ name, paid }) => [name, paid]), [
+    ['HOOGVLIET KANEELSUIS', 0.59],
+    ['TEDS BAMI', 4.98],
+    ['HOOGVLIET FRIKANDELB', 0.97],
+  ])
+})
+
+test('OCR misreads around amounts: quote as minus, bar as VAT code, unit price leftovers', () => {
+  const items = parseReceipt(`2 HOOGVLIET ZALMROL 3,19 6,38 1
+KORTING BORRELGEMAK „2,47 |
+4 GEROOKTE ZALM 4,5 18,20 1
+1+1 GRATIS GEROOKTE ZALMFILET -9,10 1
+1 TEDS RIJSTTAFEL 5,99 5,99 1
+KORTING TED'S MAALTIJDEN “1,02 1
+20 Totaal 48,50`)
+  assert.deepEqual(items.map(({ name, qty, paid }) => [name, qty, paid]), [
+    ['HOOGVLIET ZALMROL', 2, 3.91],
+    ['4 GEROOKTE ZALM', 1, 9.1],
+    ['TEDS RIJSTTAFEL', 1, 4.97],
+  ])
+})

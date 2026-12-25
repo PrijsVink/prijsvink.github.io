@@ -20,11 +20,24 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.95rem; }
     th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--border); vertical-align: top; }
     hr { border: 0; border-top: 1px solid var(--border); margin: 40px 0 24px; }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 10px; }
+    .lang { display: inline-flex; border: 1px solid var(--border); border-radius: 999px; overflow: hidden; font-size: 13px; line-height: 1; }
+    .lang[hidden] { display: none; }
+    .lang button { min-width: 36px; padding: 8px 11px; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; letter-spacing: 0.5px; cursor: pointer; }
+    .lang button + button { border-left: 1px solid var(--border); }
+    .lang button[aria-pressed="true"] { background: rgba(170, 59, 255, 0.1); color: var(--accent); }
   </style>
 </head>
 <body>
 <main>
-  <p><a href="/">← PrijsVink</a></p>
+  <div class="top">
+    <a href="/">← PrijsVink</a>
+    <div class="lang" role="group" aria-label="Taal / Language" hidden>
+      <button type="button" data-set-lang="nl" lang="nl" aria-label="Nederlands" title="Nederlands" aria-pressed="true">NL</button>
+      <button type="button" data-set-lang="en" lang="en" aria-label="English" title="English" aria-pressed="false">EN</button>
+    </div>
+  </div>
+  <div data-lang="nl" lang="nl">
   <h1>Privacy</h1>
   <p class="muted">Laatst bijgewerkt: 23 december 2026</p>
 
@@ -100,21 +113,125 @@
   indienen bij de <a href="https://autoriteitpersoonsgegevens.nl/">Autoriteit
   Persoonsgegevens</a>.</p>
 
-  <hr />
+  </div>
 
-  <h2 lang="en">In English</h2>
-  <p lang="en">No account, no cookies, no trackers. When you search we store
-  the search text, result count, shop filter, page and timing, plus a daily
-  visitor code (HMAC of IP address, user agent and date with a secret key;
-  the IP address itself is not stored). Purpose: improving search and
-  counting usage (legitimate interest, GDPR Art. 6(1)(f)). The receipt page
-  reads your photo in your browser; the photo is never uploaded. Only the
-  product names are sent, to find prices; they are not stored or logged. The OCR software and Dutch language data
-  load from the jsDelivr CDN. Raw searches are
-  deleted after 90 days; daily counts per search term are kept. Processors:
-  GitHub Pages, Cloudflare (incl. D1, Western Europe), Render. Questions: open an issue on
+  <div data-lang="en" lang="en">
+  <hr class="both" />
+  <h1>Privacy</h1>
+  <p class="muted">Last updated: 23 December 2026</p>
+
+  <p>PrijsVink compares supermarket prices. You do not need an account, and
+  we do not use cookies or trackers. This page explains which data we do
+  process when you search.</p>
+
+  <h2>What we store when you search</h2>
+  <ul>
+    <li>Your search text, the number of results, the chosen shop filter, the
+    page number and how long the search took.</li>
+    <li>A <strong>daily visitor code</strong>: an encrypted code (HMAC-SHA256
+    with a secret key) made from your IP address, your browser (user agent)
+    and the date. We do not store your IP address itself. The code changes
+    every day, so we cannot link visits across several days.</li>
+  </ul>
+
+  <h2>Why</h2>
+  <p>To improve search (for example, to find search terms without results)
+  and to see how many people use the site. Your IP address is also used
+  briefly in memory to limit abuse (at most a few searches per second). The
+  legal basis is our legitimate interest (Article 6(1)(f) GDPR).</p>
+
+  <h2>Check your receipt</h2>
+  <p>On <a href="/bon/">Check your receipt</a> the photo of your receipt is
+  read in your own browser. The photo is not sent and not stored. The text
+  recognition software and the Dutch language data load from jsDelivr (a
+  public CDN), like any normal file. We only send the product names to the
+  search service, in one request, to find prices. Those names are not stored
+  and not logged. We do not send the amounts, date, shop or payment details
+  on your receipt. Your product list stays in your browser (localStorage)
+  until you click Clear.</p>
+
+  <h2>Guess the price</h2>
+  <p>On <a href="/raad/">Guess the price</a> we fetch the product of the day.
+  Your guesses and your score stay in your browser (localStorage) and are not
+  sent.</p>
+
+  <h2>How long</h2>
+  <ul>
+    <li>Single searches with a visitor code: <strong>90 days</strong>, then
+    deleted automatically.</li>
+    <li>Counts per day and search term (without a visitor code): kept, to see
+    trends.</li>
+  </ul>
+
+  <h2>Who processes the data</h2>
+  <table>
+    <tr><th>Service</th><th>Purpose</th></tr>
+    <tr><td>GitHub Pages (GitHub, Inc.)</td><td>Hosting of this website</td></tr>
+    <tr><td>Cloudflare, Inc.</td><td>Security and forwarding of traffic to the search service; storage of the search data (Cloudflare D1, region Western Europe)</td></tr>
+    <tr><td>Render Services, Inc.</td><td>The search service (API)</td></tr>
+    <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Delivers the text recognition for the receipt page, only when you use it</td></tr>
+  </table>
+  <p>These companies can process technical data such as your IP address to
+  provide their service. They are based in the US; transfers are based on the
+  EU-US Data Privacy Framework or standard contractual clauses. We do not sell
+  or share data with advertisers.</p>
+
+  <h2>Prices and product information</h2>
+  <p>The prices come from the public websites of the supermarkets. They can
+  differ from the price in the shop. Links to products take you to the
+  supermarket's website; their privacy policy applies there.</p>
+
+  <h2>Your rights</h2>
+  <p>You have the right to access, correct, delete and object. Because we do
+  not store your IP address and the visitor code cannot be reversed, we
+  usually cannot link searches to you. Questions? Open an issue on
   <a href="https://github.com/PrijsVink/prijsvink.github.io/issues">GitHub</a>
-  (issues are public; do not include personal data).</p>
+  (note: issues are public, do not put personal data in them). You can also
+  file a complaint with the <a href="https://autoriteitpersoonsgegevens.nl/">Autoriteit
+  Persoonsgegevens</a> (the Dutch Data Protection Authority).</p>
+  </div>
 </main>
+<script>
+  // Show one language: the saved choice (same key as the rest of the site),
+  // otherwise Dutch for a Dutch browser and English for others. Without
+  // JavaScript both languages stay visible.
+  (function () {
+    var KEY = 'prijsvink.lang.v1'
+    function saved() {
+      try { return localStorage.getItem(KEY) } catch (e) { return null }
+    }
+    function browser() {
+      var list = (navigator.languages && navigator.languages.length) ? navigator.languages : [navigator.language || '']
+      for (var i = 0; i < list.length; i++) if (String(list[i]).toLowerCase().indexOf('nl') === 0) return 'nl'
+      return 'en'
+    }
+    function current() {
+      var s = saved()
+      return s === 'nl' || s === 'en' ? s : browser()
+    }
+    function show(lang) {
+      document.documentElement.lang = lang
+      var parts = document.querySelectorAll('[data-lang]')
+      for (var i = 0; i < parts.length; i++) parts[i].hidden = parts[i].getAttribute('data-lang') !== lang
+      var buttons = document.querySelectorAll('[data-set-lang]')
+      for (var j = 0; j < buttons.length; j++) buttons[j].setAttribute('aria-pressed', String(buttons[j].getAttribute('data-set-lang') === lang))
+      var hrs = document.querySelectorAll('hr.both')
+      for (var k = 0; k < hrs.length; k++) hrs[k].hidden = true
+    }
+    var buttons = document.querySelectorAll('[data-set-lang]')
+    for (var i = 0; i < buttons.length; i++) {
+      buttons[i].addEventListener('click', function () {
+        var lang = this.getAttribute('data-set-lang')
+        try { localStorage.setItem(KEY, lang) } catch (e) { /* private mode */ }
+        show(lang)
+      })
+    }
+    window.addEventListener('storage', function (event) {
+      if (event.key === KEY || event.key === null) show(current())
+    })
+    document.querySelector('.lang').hidden = false
+    show(current())
+  })()
+</script>
 </body>
 </html>

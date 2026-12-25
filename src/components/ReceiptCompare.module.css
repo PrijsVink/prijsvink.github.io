@@ -349,3 +349,10 @@
   padding: 4px 0 0 32px;
   font-size: 14px;
 }
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}

@@ -1,0 +1,40 @@
+/* Small NL / EN toggle. Selectors use two classes so the page button
+   styles (.page button) in other modules do not override them. */
+.switch {
+  display: inline-flex;
+  flex: none;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  overflow: hidden;
+  font-size: 13px;
+  line-height: 1;
+}
+
+.switch .option {
+  min-height: 0;
+  min-width: 36px;
+  margin: 0;
+  padding: 8px 11px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  cursor: pointer;
+}
+
+.switch .option + .option {
+  border-left: 1px solid var(--border);
+}
+
+.switch .option[aria-pressed='true'] {
+  background: var(--accent-bg);
+  color: var(--accent);
+}
+
+.switch .option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}

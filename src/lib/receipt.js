@@ -6,7 +6,7 @@
 // currency: "1,19", "1.19 B", "-0,50", "0,30 B-", "2,15 €", "2,98 21%".
 // The VAT code needs a space before it, so "1,50L" is not a price.
 const TRAILING_PRICE =
-  /(-)?\s*(?:€|eur)?\s*(\d{1,4})[.,](\d{2})(?:\s*(-))?(?:\s+(?:[A-D]|\d{1,2}%?))?\s*(-)?\s*(?:€|eur)?\s*$/i
+  /(-)?\s*(?:€|eur)?\s*(\d{1,4})[.,](\d{2})(?:\s*(-))?(?:\s+(?:[A-D]|\d{1,2}%?|[|!\]])[\])|!]?)?\s*(-)?\s*(?:€|eur)?\s*$/i
 // "2 x 0,99" or "2X 0.99", but not a pack size such as "24X0,33L".
 const QTY_TIMES_PRICE = /(\d{1,3})\s*[xX×]\s*(\d{1,4})[.,](\d{2})(?!\d|\s*(?:l|cl|ml|g|gr|kg|ltr|liter)\b)/i
 // "0,512 kg x 2,49 /kg" (weighed products).
@@ -24,6 +24,7 @@ const SKIP = new RegExp(
     'koopzegels?', 'zegels', 'spaarzegels?', 'airmiles', 'air miles', 'punten',
     'statiegeld', 'emballage', 'retour', 'artikelen', 'aantal', 'uw voordeel',
     'waarvan', 'excl', 'incl', 'filiaal', 'datum', 'tijd', 'totaal korting',
+    'voordeel', 'eft', 'kassabon', 'klantticket',
   ].join('|')})\\b`,
   'i',
 )
@@ -32,19 +33,172 @@ const DISCOUNT_START = /^(bonus|korting|actie|prijsvoordeel|\d+e\s+gratis|\d+e\s
 // Words in a discount line that say nothing about the product.
 const DISCOUNT_WORDS = new Set(['bonus', 'korting', 'actie', 'prijsvoordeel', 'gratis', 'halve', 'prijs', 'voordeel', 'box'])
 
+// Shop names on house-brand products: "HOOGVLIET GARNALEN" and "HOOGVLIET
+// KANEELSUIS" share no product word.
+const HOUSE_BRANDS = new Set(['jumbo', 'hoogvliet', 'lidl', 'aldi', 'dirk', 'plus', 'spar', 'vomar', 'poiesz', 'deka', 'dekamarkt', 'g\'woon'])
+
 const toCents = (euros, cents) => Number(euros) * 100 + Number(cents)
 const wordsOf = (text) => text.toLowerCase().match(/[a-zà-ÿ]{3,}/g) ?? []
 
-// OCR often reads 0 as O: "1,O9" -> "1,09", "O,89" -> "0,89".
+// OCR often reads 0 as O ("1,O9" -> "1,09", "O,89" -> "0,89") and the
+// decimal comma as a colon, slash or quote ("0:59", "5/99", "-0'80").
 const fixDigits = (line) =>
-  line.replace(/(?<=\d[.,]?)[Oo]|[Oo](?=[.,]\d)/g, '0')
+  line
+    .replace(/(?<=\d[.,]?)[Oo]|[Oo](?=[.,]\d)/g, '0')
+    .replace(/(?<=(?:^|[\s-])\d{1,3})[:;/'’`](?=\d{2}(?!\d))/g, ',')
+    // A quote right before an amount is a minus OCR misread: "„2,47",
+    // "“1,02" -> "-2,47", "-1,02".
+    .replace(/(?<=\s)[„‚“”"](?=\d{1,3}[.,]\d{2})/g, '-')
+
+// Junk OCR reads at the start of a line: punctuation from the paper edge,
+// and a lone letter or misread "1" ("| HOOGVLIET", "E Bananen", "B 1,284 kg").
+// Background texture left of the receipt gives short junk tokens too:
+// "ee 1 BROCCOLI", "4 1 HOOGVLIET", "e, d 2 ZALMROL". A token of one or
+// two characters is dropped unless it is a quantity before a word or AH.
+const cleanStart = (line) => {
+  const tokens = line.replace(/^[^\p{L}\p{N}-]+/u, '').split(' ')
+  while (tokens.length > 1) {
+    const [first, next] = tokens
+    const quantity = /^\d{1,2}$/.test(first) && /\p{L}{2,}/u.test(next)
+    const times = /^\d{1,3}$/.test(first) && /^[xX×]/.test(next)
+    if (quantity || times || first.length > 2 || /^AH$/i.test(first)) break
+    if (/^-?\d/.test(first) && /^-?\d/.test(next) && tokens.length === 2) break
+    tokens.shift()
+  }
+  return tokens.join(' ').replace(/^[^\p{L}\p{N}-]+/u, '')
+}
+
+// The line with the amount to pay: no product follows it. "Totaal
+// korting" and "totaal voordeel" are discounts, not the end.
+const END_LINE = /^(?:\d{1,3}\s+)?(?:tota+[l1|\]]|te betalen)(?![\p{L}])(?!\s*(?:korting|voordeel|prijsvoordeel|besparing))/iu
+// Column headers ("Aant Omschrijving Prijs Bedrag"): not a product.
+const HEADER = /\b(omschrijving|prijs\s+bedrag)\b/i
+
+// Amounts at the end of a line, last first, with the text before them:
+// "3 CROISSANT 0,48 1,44 1" -> { head: "3 CROISSANT", amounts: [144, 48] }.
+function tailAmounts(line) {
+  const amounts = []
+  let head = line
+  for (let i = 0; i < 2; i++) {
+    const m = head.match(TRAILING_PRICE)
+    if (!m) break
+    amounts.push((m[1] || m[4] || m[5] ? -1 : 1) * toCents(m[2], m[3]))
+    head = head.slice(0, m.index).trimEnd()
+  }
+  return { head, amounts }
+}
+
+// Digits OCR mixes up on thermal print.
+const LOOKALIKE = ['56', '59', '69', '68', '38', '08', '17', '35', '89']
+/** Same amount, or one digit off by a typical OCR confusion. */
+function closeAmount(a, b) {
+  if (a === b) return true
+  const x = String(Math.abs(a))
+  const y = String(Math.abs(b))
+  if (x.length !== y.length || Math.sign(a) !== Math.sign(b)) return false
+  let diff = 0
+  for (let i = 0; i < x.length; i++) {
+    if (x[i] === y[i]) continue
+    diff++
+    if (!LOOKALIKE.includes(x[i] + y[i]) && !LOOKALIKE.includes(y[i] + x[i])) return false
+  }
+  return diff === 1
+}
+
+/**
+ * A photo of a bent or creased receipt can put the amount column a line
+ * above or below its product, so OCR joins "KIP SUPREM 9,99" with the
+ * amount of the next product, often only for part of the receipt.
+ * Receipts with a unit price and an amount column show the true offset:
+ * amount = quantity x unit price. Per line we pick the offset (-1, 0, +1)
+ * that explains most lines, changing it as rarely as possible (dynamic
+ * programming), and move the amounts. A product line whose amount still
+ * does not fit gets quantity x unit price: its amount was lost where the
+ * offset changes.
+ */
+function realignAmounts(lines) {
+  const rows = lines.map((line) => {
+    const { head, amounts } = tailAmounts(line)
+    const lead = head.match(/^(\d{1,2})\s+\D/)
+    return { head, amounts, qty: lead ? Number(lead[1]) || 1 : 1, hasQty: Boolean(lead) }
+  })
+  // The unit price sits next to the name, so it stays on the right line.
+  const unit = (row) => (row?.amounts.length === 2 && row.amounts[1] > 0 ? row.amounts[1] : null)
+  const last = (row) => (row?.amounts.length > 0 ? row.amounts[0] : null)
+  const fits = (row, amount) => {
+    const price = unit(row)
+    if (!price || amount == null || amount <= 0) return false
+    if (closeAmount(amount, price * row.qty)) return true
+    const n = amount / price
+    return Math.abs(n - Math.round(n)) < 0.01 && Math.round(n) >= 1 && Math.round(n) <= 30
+  }
+  const shifts = [-1, 0, 1]
+  const at = (i, s) => (fits(rows[i], last(rows[i - s])) ? 1 : 0)
+  // Without two-column lines there is nothing to go on.
+  if (rows.filter((row) => unit(row)).length < 3) return lines
+  // best[i][k]: best score up to line i with shift k; from[i][k]: previous k.
+  const best = []
+  const from = []
+  rows.forEach((_, i) => {
+    best[i] = []
+    from[i] = []
+    shifts.forEach((s, k) => {
+      if (i === 0) {
+        best[i][k] = at(i, s) - (s === 0 ? 0 : 0.6)
+        return
+      }
+      let top = -Infinity
+      let arg = 0
+      shifts.forEach((_, j) => {
+        const v = best[i - 1][j] - (j === k ? 0 : 0.5)
+        if (v > top) {
+          top = v
+          arg = j
+        }
+      })
+      best[i][k] = top + at(i, s)
+      from[i][k] = arg
+    })
+  })
+  let k = best[rows.length - 1].indexOf(Math.max(...best[rows.length - 1]))
+  const chosen = []
+  for (let i = rows.length - 1; i >= 0; i--) {
+    chosen[i] = shifts[k]
+    if (i > 0) k = from[i][k]
+  }
+  // Lines that fit no offset (headers, discounts) take the offset of the
+  // nearest line below that does, so they do not count as a change.
+  const informative = rows.map((_, i) => shifts.some((s) => at(i, s)))
+  for (let i = rows.length - 1; i >= 0; i--) {
+    if (!informative[i]) {
+      const below = chosen.findIndex((_, j) => j > i && informative[j])
+      if (below !== -1) chosen[i] = chosen[below]
+    }
+  }
+  const fitsNow = rows.reduce((n, row) => n + (fits(row, last(row)) ? 1 : 0), 0)
+  const fitsMoved = rows.reduce((n, _, i) => n + at(i, chosen[i]), 0)
+  if (fitsMoved < fitsNow + 2) return lines
+  return rows.map((row, i) => {
+    let amount = last(rows[i - chosen[i]])
+    const price = unit(row)
+    // A weighed product (2,50/kg, 1,34) never fits; only fill in where
+    // the amount is missing or belongs to a discount, or the offset changes.
+    const edge = chosen[i - 1] !== undefined && chosen[i - 1] !== chosen[i]
+      || chosen[i + 1] !== undefined && chosen[i + 1] !== chosen[i]
+    if (price != null && !fits(row, amount) && (amount == null || amount < 0 || edge)) amount = price * row.qty
+    const keep = price != null ? ` ${euros(price)}` : ''
+    return amount == null ? `${row.head}${keep}` : `${row.head}${keep} ${euros(amount)}`
+  })
+}
+
+const euros = (cents) => `${cents < 0 ? '-' : ''}${Math.floor(Math.abs(cents) / 100)},${String(Math.abs(cents) % 100).padStart(2, '0')}`
 
 /**
  * The product a discount line belongs to: the latest item sharing a word
  * with it ("BONUS AH MELK" -> "AH HALFV MELK"), else the item above.
  */
 function discountTarget(items, name) {
-  const words = wordsOf(name).filter((w) => !DISCOUNT_WORDS.has(w) && w !== 'jumbo')
+  const words = wordsOf(name).filter((w) => !DISCOUNT_WORDS.has(w) && !HOUSE_BRANDS.has(w))
   for (let i = items.length - 1; i >= 0 && words.length > 0; i--) {
     const itemWords = new Set(wordsOf(items[i].name))
     if (words.some((w) => itemWords.has(w))) return items[i]
@@ -67,9 +221,26 @@ export function parseReceipt(text) {
     pendingName = null
   }
 
-  for (const raw of text.split(/\r?\n/)) {
-    const line = fixDigits(raw.replace(/\s+/g, ' ').trim())
+  const cleaned = []
+  const rawLines = text.split(/\r?\n/).map((l) => fixDigits(l.replace(/\s+/g, ' ').trim()))
+  // Receipts that end each line with a VAT code ("0,97 1"): OCR sometimes
+  // drops the comma and the space, "0971". Put them back.
+  const vatCoded = rawLines.filter((l) => /\d[.,]\d{2} [1-3]$/.test(l)).length >= 3
+  for (const raw of rawLines) {
+    const plain = vatCoded ? raw.replace(/(\s-?\d{1,2})(\d{2})([1-3])$/, '$1,$2 $3') : raw
+    const line = cleanStart(plain)
+    // Below the total are payment lines: "Bankpas 12,03" read as "pen".
+    // Checked before and after junk removal ("& Te betalen" loses "Te").
+    if (END_LINE.test(line) || END_LINE.test(plain.replace(/^[^\p{L}\p{N}]+/u, ''))) break
     if (line.length < 3) continue
+    cleaned.push(line)
+  }
+
+  for (const line of realignAmounts(cleaned)) {
+    if (HEADER.test(line)) {
+      pendingName = null
+      continue
+    }
     const last = items[items.length - 1]
 
     if (WEIGHT_LINE.test(line)) {
@@ -117,8 +288,17 @@ export function parseReceipt(text) {
     }
 
     let qty = 1
+    // "1 KIP SUPREM 9,99 9,99", "4 ZALM 4,55 18,20": with a unit price and
+    // an amount, the quantity is their ratio (OCR misreads the printed 1 as 4).
+    const before = name.match(TRAILING_PRICE)
+    const unitCents = before ? toCents(before[2], before[3]) : 0
+    const ratio = unitCents > 0 ? cents / unitCents : 0
     const inline = name.match(QTY_TIMES_PRICE)
-    if (inline) {
+    const sameAsUnit = before && closeAmount(cents, unitCents)
+    if (!inline && before && (sameAsUnit || (ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 0.01 && Math.round(ratio) <= 30))) {
+      qty = sameAsUnit ? 1 : Math.round(ratio)
+      name = name.slice(0, before.index).replace(/^\d{1,2}\s*[xX×]?\s+(?=\D)/, '')
+    } else if (inline) {
       qty = Number(inline[1])
       name = name.replace(QTY_TIMES_PRICE, ' ')
     } else {
@@ -134,6 +314,8 @@ export function parseReceipt(text) {
         }
       }
     }
+    // OCR leftovers of a unit price after the name: "GEROOKTE ZALM 4,5".
+    name = name.replace(/\s+\d{1,3}[.,]\d?$/, '')
     name = name.replace(/[*#|_=]+/g, ' ').replace(/\s+/g, ' ').trim()
     if (!/[a-z]{2,}/i.test(name)) continue
 
@@ -147,7 +329,8 @@ export function parseReceipt(text) {
 const SHOP_PATTERNS = [
   ['ah_nl', /albert\s*heijn|\bah\.nl\b|\bah to go\b/i],
   ['jm_nl', /\bjumbo\b/i],
-  ['lidl_nl', /\blidl\b/i],
+  // The Lidl logo reads as "LoDL", "LeDL", "L1DL"; the footer has "Lidl Plus".
+  ['lidl_nl', /\blidl\b|^\W*l[iíìoe1!|]d[l1|\]]\b|\blid[l1|\]] plus\b/i],
   ['aldi_nl', /\baldi\b/i],
   ['dekamarkt_nl', /\bdeka\s*markt\b|\bdekamarkt\b/i],
   ['dirk_nl', /dirk van den broek|\bdirk\b/i],

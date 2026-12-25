@@ -142,3 +142,23 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Language switch in the top right corner; takes no space in the layout. */
+.lang-bar {
+  position: relative;
+  height: 0;
+  z-index: 1;
+}
+
+.lang-bar > * {
+  position: absolute;
+  top: 16px;
+  right: 20px;
+}
+
+@media (max-width: 480px) {
+  .lang-bar > * {
+    top: 10px;
+    right: 12px;
+  }
+}

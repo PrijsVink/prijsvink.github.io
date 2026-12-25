@@ -63,3 +63,11 @@ test('share text has no price', () => {
   assert.ok(!text.includes('2,49') && !text.includes('2.49'))
   assert.match(shareText(0, results, false), /Raad de prijs X\/6/)
 })
+
+test('share text in English', () => {
+  const { results, won } = gameState([1.5, 3, 2.5], 2.49)
+  assert.match(shareText(7, results, won, 'en'), /^PrijsVink Guess the price #7 3\/6\n/)
+  assert.match(shareText(0, results, false, 'en'), /^PrijsVink Guess the price X\/6\n/)
+  assert.match(shareText(7, results, won, 'nl'), /^PrijsVink Raad de prijs #7 /)
+  assert.match(shareText(7, results, won, 'xx'), /^PrijsVink Raad de prijs #7 /) // unknown: Dutch
+})

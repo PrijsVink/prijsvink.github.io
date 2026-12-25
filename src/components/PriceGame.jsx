@@ -3,6 +3,8 @@ import styles from './PriceGame.module.css'
 import logos from './ProductSearch.module.css'
 import { API_BASE, supermarketMap } from '../supermarkets'
 import { formatEuro } from '../lib/receipt'
+import LanguageSwitch from './LanguageSwitch'
+import { useLang } from '../lib/i18n'
 import {
   EMPTY_STATS, MAX_GUESSES, currentStreak, gameState, localDate, parseEuro, shareText, updateStats,
 } from '../lib/game'
@@ -26,19 +28,62 @@ function save(key, value) {
   }
 }
 
-const HINT = {
-  higher: 'Hoger',
-  lower: 'Lager',
-  win: 'Goed!',
-}
-const HEAT = {
-  hot: 'heel dichtbij',
-  warm: 'in de buurt',
-  cold: 'ver weg',
-  win: '',
+const TEXT = {
+  nl: {
+    hint: { higher: 'Hoger', lower: 'Lager', win: 'Goed!' },
+    heat: { hot: 'heel dichtbij', warm: 'in de buurt', cold: 'ver weg', win: '' },
+    title: 'Raad de prijs',
+    lead: `Elke dag één product uit de supermarkt. Raad de prijs in ${MAX_GUESSES} pogingen. Binnen 5% is goed.`,
+    loadError: 'Het product van vandaag kon niet worden geladen. Probeer het later opnieuw.',
+    loading: 'Product van vandaag laden…',
+    todayLabel: 'Product van vandaag',
+    badPrice: 'Typ een prijs, bijvoorbeeld 2,49',
+    guessLabel: (n) => `Jouw gok (poging ${n} van ${MAX_GUESSES})`,
+    guess: 'Raden',
+    won: (n) => `Goed geraden in ${n} ${n === 1 ? 'poging' : 'pogingen'}!`,
+    lost: 'Helaas, niet geraden.',
+    priceWas: (shop) => `De prijs bij ${shop} was `,
+    perKg: (price) => ` (${price} per kg)`,
+    copied: 'Gekopieerd!',
+    share: 'Deel je score',
+    compare: 'Vergelijk dit product →',
+    tomorrow: 'Morgen een nieuw product.',
+    score: 'Jouw score',
+    played: 'Gespeeld',
+    wins: 'Gewonnen',
+    streak: 'Reeks',
+    maxStreak: 'Langste reeks',
+  },
+  en: {
+    hint: { higher: 'Higher', lower: 'Lower', win: 'Correct!' },
+    heat: { hot: 'very close', warm: 'close', cold: 'far off', win: '' },
+    title: 'Guess the price',
+    lead: `One supermarket product every day. Guess the price in ${MAX_GUESSES} tries. Within 5% counts as correct.`,
+    loadError: "Today's product could not be loaded. Please try again later.",
+    loading: "Loading today's product…",
+    todayLabel: "Today's product",
+    badPrice: 'Type a price, for example 2,49',
+    guessLabel: (n) => `Your guess (try ${n} of ${MAX_GUESSES})`,
+    guess: 'Guess',
+    won: (n) => `You got it in ${n} ${n === 1 ? 'try' : 'tries'}!`,
+    lost: 'Sorry, you did not get it.',
+    priceWas: (shop) => `The price at ${shop} was `,
+    perKg: (price) => ` (${price} per kg)`,
+    copied: 'Copied!',
+    share: 'Share your score',
+    compare: 'Compare this product →',
+    tomorrow: 'A new product tomorrow.',
+    score: 'Your score',
+    played: 'Played',
+    wins: 'Won',
+    streak: 'Streak',
+    maxStreak: 'Longest streak',
+  },
 }
 
 export default function PriceGame() {
+  const [lang] = useLang()
+  const t = TEXT[lang]
   const [today] = useState(localDate)
   const [product, setProduct] = useState(null)
   const [error, setError] = useState('')
@@ -58,7 +103,7 @@ export default function PriceGame() {
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(r.status))))
       .then(setProduct)
       .catch((e) => {
-        if (e.name !== 'AbortError') setError('Het product van vandaag kon niet worden geladen. Probeer het later opnieuw.')
+        if (e.name !== 'AbortError') setError('loadError')
       })
     return () => controller.abort()
   }, [today])
@@ -71,7 +116,7 @@ export default function PriceGame() {
     if (!state || state.done) return
     const value = parseEuro(input)
     if (value === null) {
-      setInputError('Typ een prijs, bijvoorbeeld 2,49')
+      setInputError('badPrice')
       return
     }
     setInputError('')
@@ -90,7 +135,7 @@ export default function PriceGame() {
   }
 
   async function share() {
-    const text = shareText(product.number, state.results, state.won)
+    const text = shareText(product.number, state.results, state.won, lang)
     try {
       if (navigator.share && matchMedia('(pointer: coarse)').matches) {
         await navigator.share({ text })
@@ -112,20 +157,22 @@ export default function PriceGame() {
   return (
     <div className={styles.page}>
       <header>
-        <a href="/" className={styles.back}>← PrijsVink</a>
-        <h1>Raad de prijs{product?.number > 0 ? ` #${product.number}` : ''}</h1>
+        <div className={styles.topBar}>
+          <a href="/" className={styles.back}>← PrijsVink</a>
+          <LanguageSwitch />
+        </div>
+        <h1>{t.title}{product?.number > 0 ? ` #${product.number}` : ''}</h1>
         <p className={styles.lead}>
-          Elke dag één product uit de supermarkt. Raad de prijs in {MAX_GUESSES} pogingen.
-          Binnen 5% is goed.
+          {t.lead}
         </p>
       </header>
 
-      {error && <p className={styles.error} role="alert">{error}</p>}
-      {!product && !error && <p className={styles.muted}>Product van vandaag laden…</p>}
+      {error && <p className={styles.error} role="alert">{t[error]}</p>}
+      {!product && !error && <p className={styles.muted}>{t.loading}</p>}
 
       {product && (
         <>
-          <section className={styles.card} aria-label="Product van vandaag">
+          <section className={styles.card} aria-label={t.todayLabel}>
             {logoClass && <span className={`${styles.logo} ${logoClass}`} aria-hidden="true" />}
             <div>
               <p className={styles.shop}>{shopName}</p>
@@ -140,8 +187,8 @@ export default function PriceGame() {
                 <span className={styles.amount}>{formatEuro(r.guess)}</span>
                 <span>
                   {r.direction === 'higher' ? '⬆️ ' : r.direction === 'lower' ? '⬇️ ' : '✅ '}
-                  {HINT[r.direction]}
-                  {HEAT[r.heat] && <span className={styles.muted}>, {HEAT[r.heat]}</span>}
+                  {t.hint[r.direction]}
+                  {t.heat[r.heat] && <span className={styles.muted}>, {t.heat[r.heat]}</span>}
                 </span>
               </li>
             ))}
@@ -149,7 +196,7 @@ export default function PriceGame() {
 
           {!state.done && (
             <form className={styles.form} onSubmit={submit}>
-              <label htmlFor="guess">Jouw gok (poging {guesses.length + 1} van {MAX_GUESSES})</label>
+              <label htmlFor="guess">{t.guessLabel(guesses.length + 1)}</label>
               <div className={styles.row}>
                 <span className={styles.euro}>€</span>
                 <input
@@ -163,42 +210,40 @@ export default function PriceGame() {
                   aria-invalid={Boolean(inputError)}
                   aria-describedby={inputError ? 'guess-error' : undefined}
                 />
-                <button type="submit" className={styles.primary}>Raden</button>
+                <button type="submit" className={styles.primary}>{t.guess}</button>
               </div>
-              {inputError && <p id="guess-error" className={styles.error}>{inputError}</p>}
+              {inputError && <p id="guess-error" className={styles.error}>{t[inputError]}</p>}
             </form>
           )}
 
           {state.done && (
             <section className={styles.result} aria-live="polite">
               <p className={styles.verdict}>
-                {state.won
-                  ? `Goed geraden in ${guesses.length} ${guesses.length === 1 ? 'poging' : 'pogingen'}!`
-                  : 'Helaas, niet geraden.'}
+                {state.won ? t.won(guesses.length) : t.lost}
               </p>
               <p>
-                De prijs bij {shopName} was <strong>{formatEuro(product.price)}</strong>
-                {product.price_per_kg ? ` (${formatEuro(product.price_per_kg)} per kg)` : ''}.
+                {t.priceWas(shopName)}<strong>{formatEuro(product.price)}</strong>
+                {product.price_per_kg ? t.perKg(formatEuro(product.price_per_kg)) : ''}.
               </p>
               <div className={styles.actions}>
                 <button type="button" className={styles.primary} onClick={share}>
-                  {copied ? 'Gekopieerd!' : 'Deel je score'}
+                  {copied ? t.copied : t.share}
                 </button>
                 <a className={styles.link} href={`/?q=${encodeURIComponent(product.title)}`}>
-                  Vergelijk dit product →
+                  {t.compare}
                 </a>
               </div>
-              <p className={styles.muted}>Morgen een nieuw product.</p>
+              <p className={styles.muted}>{t.tomorrow}</p>
             </section>
           )}
 
-          <section className={styles.stats} aria-label="Jouw score">
-            <h3>Jouw score</h3>
+          <section className={styles.stats} aria-label={t.score}>
+            <h3>{t.score}</h3>
             <dl>
-              <div><dt>Gespeeld</dt><dd>{stats.played}</dd></div>
-              <div><dt>Gewonnen</dt><dd>{stats.played ? Math.round((stats.wins / stats.played) * 100) : 0}%</dd></div>
-              <div><dt>Reeks</dt><dd>{streak}</dd></div>
-              <div><dt>Langste reeks</dt><dd>{stats.maxStreak}</dd></div>
+              <div><dt>{t.played}</dt><dd>{stats.played}</dd></div>
+              <div><dt>{t.wins}</dt><dd>{stats.played ? Math.round((stats.wins / stats.played) * 100) : 0}%</dd></div>
+              <div><dt>{t.streak}</dt><dd>{streak}</dd></div>
+              <div><dt>{t.maxStreak}</dt><dd>{stats.maxStreak}</dd></div>
             </dl>
             <ol className={styles.dist}>
               {stats.dist.map((n, i) => (

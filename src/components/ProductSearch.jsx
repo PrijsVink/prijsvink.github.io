@@ -2,6 +2,60 @@ import { useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
 import { supermarkets, supermarketMap } from '../supermarkets'
+import { useLang } from '../lib/i18n'
+
+const TEXT = {
+  nl: {
+    locale: 'nl-NL',
+    placeholder: 'Zoek bijvoorbeeld melk, koffie of aardappelen',
+    searchLabel: 'Zoek product',
+    searching: 'Zoeken...',
+    search: 'Zoeken',
+    searchIn: 'Zoek in supermarkten',
+    clearAll: 'Alles wissen',
+    selectAll: 'Alles selecteren',
+    dealsTitle: 'Aanbiedingen van deze week',
+    compareDeal: (title) => `Vergelijk ${title}`,
+    until: (to) => `t/m ${to}`,
+    from: (from) => `vanaf ${from}`,
+    fromUntil: (from, to) => `${from} t/m ${to}`,
+    validTitle: (from, to) => `Actie geldig ${from ? `van ${from} ` : ''}t/m ${to || '?'}`,
+    searchingFor: (term) => `Producten zoeken voor "${term}"...`,
+    error: (message) => `Er ging iets mis: ${message}`,
+    product: 'Product',
+    shop: 'Winkel',
+    price: 'Prijs',
+    updated: 'Bijgewerkt',
+    loadingMore: 'Meer aanbiedingen laden...',
+    end: 'Einde van de resultaten.',
+    none: (term) => `Geen producten gevonden voor "${term}" in de geselecteerde supermarkten.`,
+  },
+  en: {
+    locale: 'en-GB',
+    placeholder: 'Search for milk, coffee or potatoes',
+    searchLabel: 'Search product',
+    searching: 'Searching...',
+    search: 'Search',
+    searchIn: 'Search in supermarkets',
+    clearAll: 'Clear all',
+    selectAll: 'Select all',
+    dealsTitle: 'Deals of the week',
+    compareDeal: (title) => `Compare ${title}`,
+    until: (to) => `until ${to}`,
+    from: (from) => `from ${from}`,
+    fromUntil: (from, to) => `${from} to ${to}`,
+    validTitle: (from, to) => `Offer valid ${from ? `from ${from} ` : ''}until ${to || '?'}`,
+    searchingFor: (term) => `Searching products for "${term}"...`,
+    error: (message) => `Something went wrong: ${message}`,
+    product: 'Product',
+    shop: 'Shop',
+    price: 'Price',
+    updated: 'Updated',
+    loadingMore: 'Loading more deals...',
+    end: 'End of the results.',
+    none: (term) => `No products found for "${term}" in the selected supermarkets.`,
+  },
+}
 
 // A link such as /?q=hagelslag (from the price game) starts a search right away.
 const initialQuery = () => {
@@ -13,6 +67,8 @@ const initialQuery = () => {
 }
 
 export default function ProductSearch() {
+  const [lang] = useLang()
+  const t = TEXT[lang]
   const [searchTerm, setSearchTerm] = useState(initialQuery)
   const [activeSearch, setActiveSearch] = useState(() => {
     const term = initialQuery()
@@ -171,24 +227,25 @@ export default function ProductSearch() {
     })
   }
 
-  // "t/m 16 dec", "vanaf 18 dec" or "10 dec t/m 16 dec" for a promotion.
+  // "t/m 16 dec", "vanaf 18 dec" or "10 dec t/m 16 dec" for a promotion
+  // ("until 16 Dec", "from 18 Dec", "10 Dec to 16 Dec" in English).
   // Dates are inclusive YYYY-MM-DD shop days; parse them as local dates.
   const formatBonusPeriod = (from, to) => {
     const fmt = (d) =>
-      new Date(`${d}T00:00:00`).toLocaleDateString('nl-NL', {
+      new Date(`${d}T00:00:00`).toLocaleDateString(t.locale, {
         day: 'numeric',
         month: 'short',
       })
     const today = new Date().toISOString().slice(0, 10)
-    if (from && from > today) return to ? `${fmt(from)} t/m ${fmt(to)}` : `vanaf ${fmt(from)}`
-    if (to) return `t/m ${fmt(to)}`
+    if (from && from > today) return to ? t.fromUntil(fmt(from), fmt(to)) : t.from(fmt(from))
+    if (to) return t.until(fmt(to))
     return ''
   }
 
   const formatDate = (dateString) => {
     if (!dateString) return ''
 
-    return new Date(dateString).toLocaleDateString('nl-NL', {
+    return new Date(dateString).toLocaleDateString(t.locale, {
       day: 'numeric',
       month: 'short',
     })
@@ -204,10 +261,10 @@ export default function ProductSearch() {
           <input
             type="search"
             value={searchTerm}
-            placeholder="Zoek bijvoorbeeld melk, koffie of aardappelen"
+            placeholder={t.placeholder}
             onChange={(event) => setSearchTerm(event.target.value)}
             className={styles.searchInput}
-            aria-label="Zoek product"
+            aria-label={t.searchLabel}
           />
 
           <button
@@ -241,8 +298,8 @@ export default function ProductSearch() {
 
             <span className={styles.buttonText}>
               {isFetching && !isFetchingNextPage
-                ? 'Zoeken...'
-                : 'Zoeken'}
+                ? t.searching
+                : t.search}
             </span>
           </button>
         </div>
@@ -250,7 +307,7 @@ export default function ProductSearch() {
         <div className={styles.retailerFilter}>
           <div className={styles.filterHeader}>
             <span>
-              Zoek in supermarkten
+              {t.searchIn}
               <span className={styles.selectedCount}>
                 {selectedRetailers.size}/{supermarkets.length}
               </span>
@@ -261,7 +318,7 @@ export default function ProductSearch() {
               className={styles.selectAllButton}
               onClick={toggleAllRetailers}
             >
-              {allSelected ? 'Alles wissen' : 'Alles selecteren'}
+              {allSelected ? t.clearAll : t.selectAll}
             </button>
           </div>
 
@@ -300,7 +357,7 @@ export default function ProductSearch() {
 
       {!activeSearch && deals.length > 0 && (
         <section className={styles.deals} aria-labelledby="deals-title">
-          <h2 id="deals-title" className={styles.dealsTitle}>Aanbiedingen van deze week</h2>
+          <h2 id="deals-title" className={styles.dealsTitle}>{t.dealsTitle}</h2>
           <div className={styles.dealsGrid}>
             {deals.map((deal) => (
               <button
@@ -308,7 +365,7 @@ export default function ProductSearch() {
                 type="button"
                 className={styles.dealCard}
                 onClick={() => searchDeal(deal)}
-                aria-label={`Vergelijk ${deal.title}`}
+                aria-label={t.compareDeal(deal.title)}
               >
                 <span className={styles.dealShop}>
                   <span className={styles[`${deal.retailer}_logo`]} aria-hidden="true" />
@@ -332,13 +389,13 @@ export default function ProductSearch() {
 
       {isFetching && !isFetchingNextPage && (
         <p className={styles.statusMessage}>
-          Producten zoeken voor "{activeSearch?.term}"...
+          {t.searchingFor(activeSearch?.term)}
         </p>
       )}
 
       {error && (
         <p className={styles.errorMessage}>
-          Er ging iets mis: {error.message}
+          {t.error(error.message)}
         </p>
       )}
 
@@ -347,10 +404,10 @@ export default function ProductSearch() {
           <table className={styles.resultsTable}>
             <thead>
               <tr className={styles.tableHeaderRow}>
-                <th className={styles.tableCell}>Product</th>
-                <th className={styles.tableCell}>Winkel</th>
-                <th className={styles.tableCell}>Prijs</th>
-                <th className={styles.tableCell}>Bijgewerkt</th>
+                <th className={styles.tableCell}>{t.product}</th>
+                <th className={styles.tableCell}>{t.shop}</th>
+                <th className={styles.tableCell}>{t.price}</th>
+                <th className={styles.tableCell}>{t.updated}</th>
               </tr>
             </thead>
 
@@ -382,7 +439,7 @@ export default function ProductSearch() {
                       (item.bonus_valid_from || item.bonus_valid_to) && (
                         <span
                           className={styles.bonusPeriod}
-                          title={`Actie geldig ${item.bonus_valid_from ? `van ${item.bonus_valid_from} ` : ''}t/m ${item.bonus_valid_to || '?'}`}
+                          title={t.validTitle(item.bonus_valid_from, item.bonus_valid_to)}
                         >
                           {formatBonusPeriod(item.bonus_valid_from, item.bonus_valid_to)}
                         </span>
@@ -425,11 +482,11 @@ export default function ProductSearch() {
             className={styles.loadMore}
           >
             {isFetchingNextPage && (
-              <p>Meer aanbiedingen laden...</p>
+              <p>{t.loadingMore}</p>
             )}
 
             {!hasNextPage && filteredProducts.length > 0 && (
-              <p>Einde van de resultaten.</p>
+              <p>{t.end}</p>
             )}
           </div>
         </>
@@ -440,9 +497,7 @@ export default function ProductSearch() {
         filteredProducts.length === 0 &&
         !error && (
           <p className={styles.emptyMessage}>
-            Geen producten gevonden voor "
-            {activeSearch?.term}" in de geselecteerde
-            supermarkten.
+            {t.none(activeSearch?.term)}
           </p>
         )}
     </div>
