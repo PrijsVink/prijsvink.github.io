@@ -226,8 +226,12 @@ export function parseReceipt(text) {
   // Receipts that end each line with a VAT code ("0,97 1"): OCR sometimes
   // drops the comma and the space, "0971". Put them back.
   const vatCoded = rawLines.filter((l) => /\d[.,]\d{2} [1-3]$/.test(l)).length >= 3
+  const letterCoded = rawLines.filter((l) => /\d[.,]\d{2} [AB]$/.test(l)).length >= 2
   for (const raw of rawLines) {
-    const plain = vatCoded ? raw.replace(/(\s-?\d{1,2})(\d{2})([1-3])$/, '$1,$2 $3') : raw
+    let plain = vatCoded ? raw.replace(/(\s-?\d{1,2})(\d{2})([1-3])$/, '$1,$2 $3') : raw
+    // Letter VAT codes (Lidl: A, B): a "B" glued to the amount is read as
+    // 8 or B: "0,798" -> "0,79 B".
+    if (letterCoded) plain = plain.replace(/(\d[.,]\d{2})[8B]$/, '$1 B')
     const line = cleanStart(plain)
     // Below the total are payment lines: "Bankpas 12,03" read as "pen".
     // Checked before and after junk removal ("& Te betalen" loses "Te").
@@ -459,7 +463,7 @@ export function shopTotals(rows) {
  * Best believable candidate per shop for one row: a plausible match with
  * most query words, or the product the user picked (always kept).
  */
-function optionsPerShop(row) {
+export function optionsPerShop(row) {
   const options = {}
   for (const c of row.candidates) {
     if (!c.plausible || c.score < 0.5) continue

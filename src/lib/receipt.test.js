@@ -232,3 +232,14 @@ KORTING TED'S MAALTIJDEN “1,02 1
     ['TEDS RIJSTTAFEL', 1, 4.97],
   ])
 })
+
+test('Lidl VAT letter glued to the amount and read as 8', () => {
+  const items = parseReceipt(`Bananen 1,83 B
+Schouderkarbonade XXL 5,49 B
+Oranje Bapao | 0,798
+Kersen 1,99 B
+Te betalen 11,59`)
+  assert.deepEqual(items.map(({ name, paid }) => [name, paid]), [
+    ['Bananen', 1.83], ['Schouderkarbonade XXL', 5.49], ['Oranje Bapao', 0.79], ['Kersen', 1.99],
+  ])
+})

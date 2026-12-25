@@ -1,7 +1,7 @@
 // Run: node --test src/lib/*.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { binarize, dewarp, estimateSkew, inkMask } from './receiptImage.js'
+import { binarize, dewarp, estimateSkew, fillHoles, inkMask } from './receiptImage.js'
 
 // White page with dark "text" rows (dashes) at `deg` degrees: positive
 // when the right end sits lower (estimateSkew returns the same sign).
@@ -65,4 +65,15 @@ test('binarize turns ink black and a lighting gradient white', () => {
   assert.equal(out[25 * w + 100], 0)
   assert.equal(out[5 * w + 10], 255)
   assert.equal(out[5 * w + 190], 255)
+})
+
+test('fillHoles keeps a dark patch inside the paper, drops background at the edge', () => {
+  const w = 7
+  const h = 5
+  // 0 = not paper. Column 0 is background along the edge; (3,2) is a shadow.
+  const rows = ['0111111', '0111111', '0110111', '0111111', '0111111']
+  const mask = Uint8Array.from(rows.join(''), (c) => Number(c))
+  const out = fillHoles(mask, w, h)
+  assert.equal(out[2 * w + 3], 1)
+  assert.equal(out[2 * w + 0], 0)
 })

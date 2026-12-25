@@ -61,7 +61,42 @@ export function paperMask(gray, width, height) {
   const paper = hi - lo < 40 ? -1 : lo + (hi - lo) * 0.35
   const mask = new Uint8Array(width * height)
   for (let i = 0; i < mask.length; i++) mask[i] = wide[i] > paper ? 1 : 0
-  return mask
+  return fillHoles(mask, width, height)
+}
+
+/**
+ * Background (table, cable, hand) reaches the edge of the photo. A dark
+ * patch with paper all around is a shadow or a crease on the receipt, so
+ * it counts as paper: else its print would be wiped out.
+ */
+export function fillHoles(mask, width, height) {
+  const outside = new Uint8Array(width * height)
+  const stack = []
+  const push = (i) => {
+    if (!mask[i] && !outside[i]) {
+      outside[i] = 1
+      stack.push(i)
+    }
+  }
+  for (let x = 0; x < width; x++) {
+    push(x)
+    push((height - 1) * width + x)
+  }
+  for (let y = 0; y < height; y++) {
+    push(y * width)
+    push(y * width + width - 1)
+  }
+  while (stack.length) {
+    const i = stack.pop()
+    const x = i % width
+    if (x > 0) push(i - 1)
+    if (x < width - 1) push(i + 1)
+    if (i >= width) push(i - width)
+    if (i < width * (height - 1)) push(i + width)
+  }
+  const out = new Uint8Array(width * height)
+  for (let i = 0; i < out.length; i++) out[i] = outside[i] ? 0 : 1
+  return out
 }
 
 export function inkMask(gray, width, height, paper = paperMask(gray, width, height)) {
