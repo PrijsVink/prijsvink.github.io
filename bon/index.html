@@ -1,7 +1,21 @@
 <!doctype html>
-<html lang="nl">
+<html lang="nl" data-title-nl="Check je kassabon | Waar zijn je boodschappen het goedkoopst? – PrijsVink" data-title-en="Check your receipt | Where are your groceries cheapest? – PrijsVink">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Language before the page draws, so the browser does not offer to
+      // translate an English page from Dutch. Same rule as src/lib/i18n.js.
+      try {
+        var lang = localStorage.getItem('prijsvink.lang.v1')
+        if (lang !== 'nl' && lang !== 'en') {
+          var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
+          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl' : 'en'
+        }
+        var root = document.documentElement
+        root.lang = lang
+        document.title = root.getAttribute('data-title-' + lang) || document.title
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Check je kassabon | Waar zijn je boodschappen het goedkoopst? – PrijsVink</title>
@@ -15,11 +29,12 @@
     <meta property="og:description" content="Maak een foto van je kassabon en zie per product waar het goedkoper is." />
     <meta property="og:image" content="https://www.prijsvink.xyz/PrijsVink-og-logo.png" />
     <meta property="og:locale" content="nl_NL" />
-    <script type="module" crossorigin src="/assets/bon-r73fRb18.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/LanguageSwitch-DL7FOci-.js">
-    <link rel="modulepreload" crossorigin href="/assets/receipt-CYUTs0en.js">
+    <script type="module" crossorigin src="/assets/bon-EEKk9_FV.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/LanguageSwitch-Dbm0ytBy.js">
+    <link rel="modulepreload" crossorigin href="/assets/receipt-CnMWFB_E.js">
+    <link rel="modulepreload" crossorigin href="/assets/receiptOcr-ovffYe44.js">
     <link rel="stylesheet" crossorigin href="/assets/LanguageSwitch-DnVbNZP-.css">
-    <link rel="stylesheet" crossorigin href="/assets/bon-D3PPv9fc.css">
+    <link rel="stylesheet" crossorigin href="/assets/receiptOcr-D3PPv9fc.css">
   </head>
   <body>
     <div id="root"></div>

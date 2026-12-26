@@ -3,5 +3,6 @@
   <url><loc>https://www.prijsvink.xyz/</loc><changefreq>daily</changefreq></url>
   <url><loc>https://www.prijsvink.xyz/bon/</loc><changefreq>monthly</changefreq></url>
   <url><loc>https://www.prijsvink.xyz/raad/</loc><changefreq>daily</changefreq></url>
+  <url><loc>https://www.prijsvink.xyz/route/</loc><changefreq>monthly</changefreq></url>
   <url><loc>https://www.prijsvink.xyz/privacy/</loc><changefreq>yearly</changefreq></url>
 </urlset>

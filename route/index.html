@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="nl" data-title-nl="Boodschappenroute (beta) | Goedkoopste winkels bij jou in de buurt – PrijsVink" data-title-en="Shopping route (beta) | Cheapest shops near you – PrijsVink">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // Language before the page draws, so the browser does not offer to
+      // translate an English page from Dutch. Same rule as src/lib/i18n.js.
+      try {
+        var lang = localStorage.getItem('prijsvink.lang.v1')
+        if (lang !== 'nl' && lang !== 'en') {
+          var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
+          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl' : 'en'
+        }
+        var root = document.documentElement
+        root.lang = lang
+        document.title = root.getAttribute('data-title-' + lang) || document.title
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Boodschappenroute (beta) | Goedkoopste winkels bij jou in de buurt – PrijsVink</title>
+    <meta name="description" content="Typ je boodschappenlijst of upload een kassabon en zie welke supermarkten bij jou in de buurt samen het goedkoopst zijn, met route." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.prijsvink.xyz/route/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prijsvink" />
+    <meta property="og:url" content="https://www.prijsvink.xyz/route/" />
+    <meta property="og:title" content="Boodschappenroute – PrijsVink" />
+    <meta property="og:description" content="Welke supermarkten bij jou in de buurt zijn samen het goedkoopst?" />
+    <meta property="og:image" content="https://www.prijsvink.xyz/PrijsVink-og-logo.png" />
+    <meta property="og:locale" content="nl_NL" />
+    <script type="module" crossorigin src="/assets/route-BAH3Dl0e.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/LanguageSwitch-Dbm0ytBy.js">
+    <link rel="modulepreload" crossorigin href="/assets/receipt-CnMWFB_E.js">
+    <link rel="modulepreload" crossorigin href="/assets/receiptOcr-ovffYe44.js">
+    <link rel="stylesheet" crossorigin href="/assets/LanguageSwitch-DnVbNZP-.css">
+    <link rel="stylesheet" crossorigin href="/assets/receiptOcr-D3PPv9fc.css">
+    <link rel="stylesheet" crossorigin href="/assets/route-CRRM9j4r.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>

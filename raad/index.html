@@ -1,7 +1,21 @@
 <!doctype html>
-<html lang="nl">
+<html lang="nl" data-title-nl="Raad de prijs | Elke dag een nieuw supermarktproduct – PrijsVink" data-title-en="Guess the price | A new supermarket product every day – PrijsVink">
   <head>
     <meta charset="UTF-8" />
+    <script>
+      // Language before the page draws, so the browser does not offer to
+      // translate an English page from Dutch. Same rule as src/lib/i18n.js.
+      try {
+        var lang = localStorage.getItem('prijsvink.lang.v1')
+        if (lang !== 'nl' && lang !== 'en') {
+          var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
+          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl' : 'en'
+        }
+        var root = document.documentElement
+        root.lang = lang
+        document.title = root.getAttribute('data-title-' + lang) || document.title
+      } catch (e) {}
+    </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Raad de prijs | Elke dag een nieuw supermarktproduct – PrijsVink</title>
@@ -15,9 +29,9 @@
     <meta property="og:description" content="Elke dag één supermarktproduct. Weet jij wat het kost?" />
     <meta property="og:image" content="https://www.prijsvink.xyz/PrijsVink-og-logo.png" />
     <meta property="og:locale" content="nl_NL" />
-    <script type="module" crossorigin src="/assets/raad-DMmPJe_x.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/LanguageSwitch-DL7FOci-.js">
-    <link rel="modulepreload" crossorigin href="/assets/receipt-CYUTs0en.js">
+    <script type="module" crossorigin src="/assets/raad-D_Kj7Sv-.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/LanguageSwitch-Dbm0ytBy.js">
+    <link rel="modulepreload" crossorigin href="/assets/receipt-CnMWFB_E.js">
     <link rel="stylesheet" crossorigin href="/assets/LanguageSwitch-DnVbNZP-.css">
     <link rel="stylesheet" crossorigin href="/assets/raad-BJ5XqMXS.css">
   </head>
