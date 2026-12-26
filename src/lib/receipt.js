@@ -216,8 +216,8 @@ export function parseReceipt(text) {
   // A line with a name but no price: weighed products print the amount on
   // the next line.
   let pendingName = null
-  const push = (name, qty, paidCents) => {
-    items.push({ id: nextId++, name, qty, paidCents })
+  const push = (name, qty, paidCents, extra = {}) => {
+    items.push({ id: nextId++, name, qty, paidCents, ...extra })
     pendingName = null
   }
 
@@ -226,6 +226,10 @@ export function parseReceipt(text) {
   // Receipts that end each line with a VAT code ("0,97 1"): OCR sometimes
   // drops the comma and the space, "0971". Put them back.
   const vatCoded = rawLines.filter((l) => /\d[.,]\d{2} [1-3]$/.test(l)).length >= 3
+  // Receipts with a quantity column ("Aant"): most lines start with "1 ".
+  // There a leading number is always the quantity, also when the unit
+  // price is unreadable ("4 GEROOKTE ZALM 4,5 18,20").
+  const qtyColumn = rawLines.filter((l) => /^1\s+\p{L}{3,}/u.test(l)).length >= 4
   const letterCoded = rawLines.filter((l) => /\d[.,]\d{2} [AB]$/.test(l)).length >= 2
   for (const raw of rawLines) {
     let plain = vatCoded ? raw.replace(/(\s-?\d{1,2})(\d{2})([1-3])$/, '$1,$2 $3') : raw
@@ -251,9 +255,15 @@ export function parseReceipt(text) {
       // "0,512 kg x 2,49 EUR/kg 1,27 A": the last amount is the total when
       // there are two.
       const amounts = [...line.matchAll(AMOUNT)]
+      const w = line.match(/(\d+)[.,](\d{1,3})\s*kg\s*[xX×]\s*(\d{1,3})[.,](\d{2})/i)
+      const weight = w ? { weightKg: Number(`${w[1]}.${w[2]}`), perKg: toCents(w[3], w[4]) / 100 } : {}
       if (pendingName && amounts.length >= 2) {
         const total = amounts[amounts.length - 1]
-        push(pendingName, 1, toCents(total[1], total[2]))
+        push(pendingName, 1, toCents(total[1], total[2]), weight)
+      } else if (last && w && !last.weightKg) {
+        // "Bananen 1,83 B" then "2,318 kg x 0,79 EUR": the weight of the
+        // product above.
+        Object.assign(last, weight)
       }
       continue
     }
@@ -299,8 +309,14 @@ export function parseReceipt(text) {
     const ratio = unitCents > 0 ? cents / unitCents : 0
     const inline = name.match(QTY_TIMES_PRICE)
     const sameAsUnit = before && closeAmount(cents, unitCents)
+    let weight = {}
     if (!inline && before && (sameAsUnit || (ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 0.01 && Math.round(ratio) <= 30))) {
       qty = sameAsUnit ? 1 : Math.round(ratio)
+      name = name.slice(0, before.index).replace(/^\d{1,2}\s*[xX×]?\s+(?=\D)/, '')
+    } else if (!inline && before && ratio > 0.05 && ratio < 5) {
+      // "1 BROCCOLI LOS 2,50 1,34": not a whole number of units, so a
+      // weighed product: 2,50 per kg, 0,536 kg.
+      weight = { weightKg: Math.round(ratio * 1000) / 1000, perKg: unitCents / 100 }
       name = name.slice(0, before.index).replace(/^\d{1,2}\s*[xX×]?\s+(?=\D)/, '')
     } else if (inline) {
       qty = Number(inline[1])
@@ -312,7 +328,7 @@ export function parseReceipt(text) {
       const lead = name.match(/^(\d{1,2})\s*([xX×])?\s+(.*?)(?:\s+(\d{1,4})[.,](\d{2}))?$/)
       if (lead && /[a-z]{2,}/i.test(lead[3])) {
         const count = Number(lead[1])
-        if (lead[4] !== undefined || lead[2] || count === 1) {
+        if (lead[4] !== undefined || lead[2] || count === 1 || (qtyColumn && count >= 1)) {
           qty = count || 1
           name = lead[3]
         }
@@ -323,7 +339,7 @@ export function parseReceipt(text) {
     name = name.replace(/[*#|_=]+/g, ' ').replace(/\s+/g, ' ').trim()
     if (!/[a-z]{2,}/i.test(name)) continue
 
-    push(name, qty || 1, cents)
+    push(name, qty || 1, cents, weight)
   }
   return items.map(({ paidCents, ...item }) => ({ ...item, paid: paidCents / 100 }))
 }
@@ -389,8 +405,8 @@ function coverage(query, title) {
   return tw.filter((t) => words.some((w) => sameWord(t, w) || t.startsWith(w))).length / tw.length
 }
 
-const SIZE_UNITS = new Set(['g', 'gr', 'gram', 'kg', 'l', 'lt', 'ltr', 'liter', 'ml', 'cl', 'x', 'stuks', 'st'])
-const UNIT_FACTOR = { g: 1, gr: 1, gram: 1, kg: 1000, ml: 1, cl: 10, l: 1000, lt: 1000, ltr: 1000, liter: 1000 }
+const SIZE_UNITS = new Set(['g', 'gr', 'gram', 'kg', 'kilo', 'l', 'lt', 'ltr', 'liter', 'ml', 'cl', 'x', 'stuks', 'st'])
+const UNIT_FACTOR = { g: 1, gr: 1, gram: 1, kg: 1000, kilo: 1000, ml: 1, cl: 10, l: 1000, lt: 1000, ltr: 1000, liter: 1000 }
 
 /**
  * Pack size in grams or millilitres from text such as "500G", "1L",
@@ -398,11 +414,58 @@ const UNIT_FACTOR = { g: 1, gr: 1, gram: 1, kg: 1000, ml: 1, cl: 10, l: 1000, lt
  */
 export function parseSize(text) {
   if (!text) return null
-  const m = text.toLowerCase().match(/(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kg|gram|gr|g|liter|ltr|lt|ml|cl|l)\b/)
+  const m = text.toLowerCase().match(/(?:(\d+)\s*x\s*)?(\d+(?:[.,]\d+)?)\s*(kilo|kg|gram|gr|g|liter|ltr|lt|ml|cl|l)\b/)
   if (!m) return null
   const count = m[1] ? Number(m[1]) : 1
   return count * Number(m[2].replace(',', '.')) * UNIT_FACTOR[m[3]]
 }
+
+// Multi-buy offers as shops write them (value_note): "1 + 1 Gratis",
+// "2+3 gratis", "2e halve prijs", "2e gratis", "3 voor 5.00",
+// "3 stuks 5.00", "2 zakken 3.00". A percentage or "per stuk" price is
+// already in the price and is not a multi-buy.
+const PACK_WORDS = 'voor|stuks|zakken|pakken|flessen|flacons|blisters|bakjes|potten|blikken|dozen|netten|bossen'
+
+/**
+ * The multi-buy in an offer text: { group, payUnits } (pay that many
+ * units for each group) or { group, groupPrice }. Null when there is none.
+ */
+export function parseDeal(note) {
+  const text = String(note ?? '').toLowerCase()
+  let m = text.match(/(\d+)\s*\+\s*(\d+)\s*gratis/)
+  if (m) return { group: Number(m[1]) + Number(m[2]), payUnits: Number(m[1]) }
+  if ((m = text.match(/(\d+)e\s+halve\s+prijs/))) return { group: Number(m[1]), payUnits: Number(m[1]) - 0.5 }
+  if ((m = text.match(/(\d+)e\s+gratis/))) return { group: Number(m[1]), payUnits: Number(m[1]) - 1 }
+  m = text.match(new RegExp(`^\\s*(\\d+)\\s*(?:${PACK_WORDS})\\s*(?:voor\\s*)?€?\\s*(\\d+)[.,](\\d{2})\\b`))
+  if (m && Number(m[1]) >= 2) return { group: Number(m[1]), groupPrice: Number(`${m[2]}.${m[3]}`) }
+  return null
+}
+
+/**
+ * What `item` costs at a candidate: for a weighed product the price per kg
+ * (from the pack size) times the weight; otherwise quantity times price,
+ * with the shop's multi-buy offer when the quantity reaches it.
+ * Returns { cost, perKg, deal } with cost null when it cannot be told
+ * (a weighed product and a candidate without a size).
+ */
+export function candidateCost(item, c) {
+  if (item.weightKg > 0) {
+    const grams = parseSize(c.unit_size) ?? parseSize(c.title)
+    if (!grams) return { cost: null, perKg: null, deal: null }
+    const perKg = c.lowest_price / (grams / 1000)
+    return { cost: perKg * item.weightKg, perKg, deal: null }
+  }
+  const qty = item.qty || 1
+  const deal = c.is_bonus ? parseDeal(c.value_note) : null
+  if (!deal || qty < deal.group) return { cost: c.lowest_price * qty, perKg: null, deal }
+  const groups = Math.floor(qty / deal.group)
+  const rest = qty - groups * deal.group
+  const groupCost = deal.groupPrice ?? deal.payUnits * c.lowest_price
+  return { cost: groups * groupCost + rest * c.lowest_price, perKg: null, deal, dealUsed: true }
+}
+
+/** A ranked candidate's cost for the item (rankCandidates sets it). */
+export const costOf = (c, item) => c.cost ?? c.lowest_price * (item?.qty || 1)
 
 /**
  * Rank search results for one item. Best match first:
@@ -414,23 +477,33 @@ export function parseSize(text) {
  *   4. lowest price.
  */
 export function rankCandidates(item, query, results) {
-  const unitPaid = item.paid > 0 ? item.paid / (item.qty || 1) : null
-  const wantSize = parseSize(item.name)
+  const weighed = item.weightKg > 0
+  const unitPaid = item.paid > 0 ? item.paid / (weighed ? 1 : item.qty || 1) : null
+  const wantSize = weighed ? null : parseSize(item.name)
   return results
     .map((r) => {
       const score = matchScore(query, r.title)
-      const ratio = unitPaid ? r.lowest_price / unitPaid : 1
+      const priced = candidateCost(item, r)
+      // Weighed: the cost of the same weight against what was paid. Else
+      // the price of one unit against what one unit cost (no offer, so a
+      // 4-pack is not taken for one bottle).
+      const ratio = weighed
+        ? (priced.cost != null && item.paid > 0 ? priced.cost / item.paid : priced.cost != null ? 1 : 0)
+        : unitPaid ? r.lowest_price / unitPaid : 1
       const haveSize = wantSize ? parseSize(r.unit_size) ?? parseSize(r.title) : null
       const sizeOk = wantSize && haveSize ? haveSize / wantSize >= 0.8 && haveSize / wantSize <= 1.25 : null
       const plausible = ratio >= 0.35 && ratio <= 1.6 && sizeOk !== false
-      return { ...r, score, plausible, sizeOk, cover: coverage(query, r.title) }
+      const cost = priced.cost ?? r.lowest_price * (item.qty || 1)
+      return { ...r, score, plausible, sizeOk, cover: coverage(query, r.title), cost, perKg: priced.perKg, deal: priced.deal, dealUsed: Boolean(priced.dealUsed) }
     })
     .sort((a, b) =>
       Math.round(b.score * 4) - Math.round(a.score * 4)
       || Number(b.plausible) - Number(a.plausible)
+      // Weighed: a candidate whose price per kg is known first.
+      || (weighed ? Number(b.perKg != null) - Number(a.perKg != null) : 0)
       || Number(b.sizeOk === true) - Number(a.sizeOk === true)
       || Math.round(b.cover * 3) - Math.round(a.cover * 3)
-      || a.lowest_price - b.lowest_price)
+      || a.cost - b.cost)
 }
 
 /**
@@ -441,18 +514,15 @@ export function shopTotals(rows) {
   const totals = {}
   for (const row of rows) {
     if (!row.candidates) continue
-    const qty = row.item.qty || 1
     const perShop = {}
     for (const c of row.candidates) {
       if (!c.plausible || c.score < 0.5) continue
-      if (!perShop[c.retailer] || c.lowest_price < perShop[c.retailer]) {
-        perShop[c.retailer] = c.lowest_price
-      }
+      if (perShop[c.retailer] === undefined || costOf(c, row.item) < perShop[c.retailer]) perShop[c.retailer] = costOf(c, row.item)
     }
-    for (const [shop, price] of Object.entries(perShop)) {
+    for (const [shop, cost] of Object.entries(perShop)) {
       const t = (totals[shop] ??= { shop, items: 0, cost: 0, paid: 0 })
       t.items += 1
-      t.cost += price * qty
+      t.cost += cost
       t.paid += row.item.paid
     }
   }
@@ -467,7 +537,7 @@ export function optionsPerShop(row) {
   const options = {}
   for (const c of row.candidates) {
     if (!c.plausible || c.score < 0.5) continue
-    if (!options[c.retailer] || c.lowest_price < options[c.retailer].lowest_price) options[c.retailer] = c
+    if (!options[c.retailer] || costOf(c, row.item) < costOf(options[c.retailer], row.item)) options[c.retailer] = c
   }
   if (row.chosen) {
     const pick = row.candidates[row.choice ?? 0]
@@ -512,10 +582,10 @@ export function shoppingPlan(rows, maxShops = Infinity) {
       let best = null
       for (const shop of set) {
         const c = options[shop]
-        if (c && (!best || c.lowest_price < best.lowest_price)) best = c
+        if (c && (!best || costOf(c, item) < costOf(best, item))) best = c
       }
       // A product is moved only when it is cheaper there.
-      const cost = best ? best.lowest_price * (item.qty || 1) : Infinity
+      const cost = best ? costOf(best, item) : Infinity
       if (best && cost < item.paid) {
         lines.push({ item, candidate: best, cost })
         total += cost

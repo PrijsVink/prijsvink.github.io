@@ -50,7 +50,12 @@ function getLang() {
 }
 
 function applyToDocument(lang) {
-  if (typeof document !== 'undefined') document.documentElement.lang = lang
+  if (typeof document === 'undefined') return
+  const root = document.documentElement
+  root.lang = lang
+  // Pages carry their title in both languages (data-title-nl/-en).
+  const title = root.getAttribute?.(`data-title-${lang}`)
+  if (title) document.title = title
 }
 
 function update(lang) {

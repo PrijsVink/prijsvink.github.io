@@ -23,6 +23,8 @@ const TEXT = {
     receiptRest: ' waar waren je boodschappen goedkoper?',
     gameLink: 'Raad de prijs →',
     gameRest: ' elke dag één product: weet jij wat het kost?',
+    routeLink: 'Boodschappenroute (beta) →',
+    routeRest: ' welke winkels bij jou in de buurt zijn samen het goedkoopst?',
     noTracking: 'Geen cookies, geen trackers',
   },
   en: {
@@ -31,6 +33,8 @@ const TEXT = {
     receiptRest: ' where would your groceries have been cheaper?',
     gameLink: 'Guess the price →',
     gameRest: ' one product every day: do you know what it costs?',
+    routeLink: 'Shopping route (beta) →',
+    routeRest: ' which shops near you are cheapest together?',
     noTracking: 'No cookies, no trackers',
   },
 }
@@ -60,6 +64,9 @@ function App() {
         </p>
         <p className="brand-receipt">
           <a href="/raad/">{t.gameLink}</a>{t.gameRest}
+        </p>
+        <p className="brand-receipt">
+          <a href="/route/">{t.routeLink}</a>{t.routeRest}
         </p>
       </section>
       <section id="center">

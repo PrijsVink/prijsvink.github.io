@@ -1,7 +1,7 @@
 // Run: node --test src/lib/*.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals, shoppingPlan } from './receipt.js'
+import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals, shoppingPlan, candidateCost, parseDeal } from './receipt.js'
 
 test('parses an AH-style receipt with quantity, bonus and totals', () => {
   const items = parseReceipt(`
@@ -242,4 +242,65 @@ Te betalen 11,59`)
   assert.deepEqual(items.map(({ name, paid }) => [name, paid]), [
     ['Bananen', 1.83], ['Schouderkarbonade XXL', 5.49], ['Oranje Bapao', 0.79], ['Kersen', 1.99],
   ])
+})
+
+test('weighed products: unit price per kg (Hoogvliet) and a weight line below (Lidl)', () => {
+  const hv = parseReceipt(`1 BROCCOLI LOS 2,50 1,34 1
+1 BLOEMKOOL 1,89 1,89 1
+20 Totaal 3,23`)
+  assert.deepEqual(hv.map(({ name, qty, paid, weightKg, perKg }) => [name, qty, paid, weightKg, perKg]), [
+    ['BROCCOLI LOS', 1, 1.34, 0.536, 2.5],
+    ['BLOEMKOOL', 1, 1.89, undefined, undefined],
+  ])
+  const lidl = parseReceipt(`Bananen 1,83 B
+2,318 kg x 0,79 EUR
+Kersen 1,99 B
+Te betalen 3,82`)
+  assert.equal(lidl[0].weightKg, 2.318)
+  assert.equal(lidl[0].perKg, 0.79)
+  assert.equal(lidl[1].weightKg, undefined)
+})
+
+test('multi-buy offers', () => {
+  assert.deepEqual(parseDeal('1 + 1 Gratis'), { group: 2, payUnits: 1 })
+  assert.deepEqual(parseDeal('2+3 gratis'), { group: 5, payUnits: 2 })
+  assert.deepEqual(parseDeal('2e halve prijs'), { group: 2, payUnits: 1.5 })
+  assert.deepEqual(parseDeal('3 voor 5.00'), { group: 3, groupPrice: 5 })
+  assert.deepEqual(parseDeal('2 zakken 3.00'), { group: 2, groupPrice: 3 })
+  assert.equal(parseDeal('1 stuk 3.00'), null)
+  assert.equal(parseDeal('per stuk 1,99'), null)
+  assert.equal(parseDeal('25% korting: 3.14'), null)
+})
+
+test('candidate cost: multi-buy when the quantity reaches it, per kg for weighed products', () => {
+  const tomatoes = { lowest_price: 1.79, is_bonus: true, value_note: '3 voor 5,00' }
+  assert.equal(candidateCost({ qty: 1 }, tomatoes).cost, 1.79)
+  assert.ok(Math.abs(candidateCost({ qty: 4 }, tomatoes).cost - 6.79) < 1e-9)
+  const salmon = { lowest_price: 4.55, is_bonus: true, value_note: '1 + 1 Gratis' }
+  assert.ok(Math.abs(candidateCost({ qty: 4 }, salmon).cost - 9.1) < 1e-9)
+  // Not an offer when is_bonus is off.
+  assert.equal(candidateCost({ qty: 4 }, { ...salmon, is_bonus: false }).cost, 18.2)
+  const broccoli = { lowest_price: 1.25, unit_size: '500 g' }
+  const weighed = { qty: 1, weightKg: 0.536, paid: 1.34 }
+  assert.ok(Math.abs(candidateCost(weighed, broccoli).cost - 1.34) < 1e-9)
+  assert.equal(candidateCost(weighed, { lowest_price: 1.29, unit_size: null, title: 'bananen' }).cost, null)
+  const ranked = rankCandidates(weighed, 'broccoli', [
+    { retailer: 'vomar_nl', title: 'Broccoli Los', unit_size: '500 g', lowest_price: 1.25 },
+    { retailer: 'spar_nl', title: 'Broccoli', unit_size: null, lowest_price: 0.99 },
+  ])
+  assert.equal(ranked[0].retailer, 'vomar_nl')
+  assert.equal(ranked[0].plausible, true)
+  assert.equal(ranked[1].plausible, false)
+})
+
+test('quantity column: a leading number is the quantity even when the unit price is garbled', () => {
+  const items = parseReceipt(`1 BROCCOLI LOS 2,50 1,34 1
+1 BLOEMKOOL 1,89 1,89 1
+1 HOOGVLIET FRIKANDELB 0,97 0,97 1
+1 HOOGVLIET KANEELSUIS 0,59 0,59 1
+4 GEROOKTE ZALM 4,5 18,20 1
+1+1 GRATIS GEROOKTE ZALMFILET -9,10 1
+20 Totaal 30,00`)
+  const salmon = items.find((i) => /ZALM/.test(i.name))
+  assert.deepEqual([salmon.name, salmon.qty, salmon.paid], ['GEROOKTE ZALM', 4, 9.1])
 })
