@@ -240,7 +240,7 @@ export default function ReceiptCompare() {
       for (let start = 0; start < todo.length; start += BATCH_SIZE) {
         const batch = todo.slice(start, start + BATCH_SIZE)
         setStatus(t.searchingPrices(todo.length))
-        const matches = await matchNames(batch.map((item) => item.name.trim()))
+        const matches = await matchNames(batch.map((item) => item.name.trim()), { source: 'bon', part: start / BATCH_SIZE })
         setResults((r) => {
           const next = { ...r }
           batch.forEach((item, i) => {

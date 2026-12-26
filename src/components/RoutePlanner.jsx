@@ -228,7 +228,7 @@ export default function RoutePlanner() {
       const rows = []
       for (let start = 0; start < items.length; start += BATCH_SIZE) {
         const batch = items.slice(start, start + BATCH_SIZE)
-        const matches = await matchNames(batch.map((i) => i.name))
+        const matches = await matchNames(batch.map((i) => i.name), { source: 'route', part: start / BATCH_SIZE })
         batch.forEach((item, i) => {
           const { query = '', candidates = [] } = matches[i] ?? {}
           rows.push({ item, candidates: rankCandidates(item, query, candidates) })

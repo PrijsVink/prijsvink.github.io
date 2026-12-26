@@ -167,12 +167,13 @@ export async function readReceipt(file, onProgress, messages) {
 }
 
 // One request for many receipt lines. Only the names are sent: amounts
-// paid stay in the browser.
-export async function matchNames(names) {
+// paid stay in the browser. `source` ("bon" or "route") and `part` (batch
+// number, 0 first) only feed the API's daily usage counts.
+export async function matchNames(names, { source = 'bon', part = 0 } = {}) {
   const response = await fetch(`${API_BASE}/receipt/match`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ items: names.map((name) => ({ name })) }),
+    body: JSON.stringify({ items: names.map((name) => ({ name })), source, part }),
   })
   // The page shows the message for the status in its own language.
   if (!response.ok) throw Object.assign(new Error(`HTTP ${response.status}`), { status: response.status })

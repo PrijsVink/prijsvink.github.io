@@ -128,7 +128,15 @@
   <h2>Raad de prijs</h2>
   <p>Op <a href="/raad/">Raad de prijs</a> halen we het product van de dag op.
   Je pogingen en je score blijven in je browser (localStorage) en worden niet
-  verstuurd.</p>
+  verstuurd. Als een spel klaar is, sturen we alleen of je het geraden hebt en
+  in hoeveel pogingen, voor de tellingen hieronder.</p>
+
+  <h2>Gebruikstellingen</h2>
+  <p>Om te zien of de functies gebruikt worden, tellen we per dag hoe vaak een
+  bon gecheckt, een route gepland en een spel geopend, gewonnen of verloren
+  wordt, en hoeveel productnamen daarbij verstuurd zijn. Alleen die getallen
+  per dag: geen productnamen, geen adressen, geen IP-adressen, geen sessie.
+  Ze staan in Cloudflare D1.</p>
 
   <h2>Account (optioneel)</h2>
   <p>Met een <a href="/account/">account</a> bewaren we je e-mailadres, een
@@ -229,7 +237,15 @@
   <h2>Guess the price</h2>
   <p>On <a href="/raad/">Guess the price</a> we fetch the product of the day.
   Your guesses and your score stay in your browser (localStorage) and are not
-  sent.</p>
+  sent. When a game ends we send only whether you got it and in how many
+  guesses, for the counts below.</p>
+
+  <h2>Usage counts</h2>
+  <p>To see whether the features are used, we count per day how often a
+  receipt is checked, a route is planned and a game is opened, won or lost,
+  and how many product names were sent with them. Only those numbers per
+  day: no product names, no addresses, no IP addresses, no session. They are
+  stored in Cloudflare D1.</p>
 
   <h2>Account (optional)</h2>
   <p>With an <a href="/account/">account</a> we store your email address, a

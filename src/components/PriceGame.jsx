@@ -127,6 +127,16 @@ export default function PriceGame() {
     save(GAME_KEY, { date: today, guesses: next })
     const after = gameState(next, product.price)
     if (after.done) {
+      // Count the finished game (won or lost, guesses used); nothing else
+      // is sent. Only the first finish of the day counts.
+      if (stats?.lastDate !== today) {
+        fetch(`${API_BASE}/game/result`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ won: after.won, guesses: after.won ? next.length : 0 }),
+          keepalive: true,
+        }).catch(() => {})
+      }
       // updateStats ignores a second finish of the same day.
       const nextStats = updateStats(stats, today, after.won, next.length)
       setStats(nextStats)
