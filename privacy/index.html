@@ -26,17 +26,60 @@
     .lang button { min-width: 36px; padding: 8px 11px; border: 0; background: transparent; color: var(--text); font: inherit; font-weight: 600; letter-spacing: 0.5px; cursor: pointer; }
     .lang button + button { border-left: 1px solid var(--border); }
     .lang button[aria-pressed="true"] { background: rgba(170, 59, 255, 0.1); color: var(--accent); }
+    /* Side menu, the same as on the rest of the site (SiteMenu.jsx). */
+    .start { display: flex; align-items: center; gap: 10px; }
+    .brand { font-weight: 700; text-decoration: none; }
+    .mtoggle { display: inline-flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--border); border-radius: 999px; background: transparent; color: var(--text); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+    .mtoggle[hidden] { display: none; }
+    .burger { display: inline-flex; flex-direction: column; gap: 3px; }
+    .burger span { display: block; width: 14px; height: 2px; border-radius: 1px; background: currentColor; }
+    .moverlay { position: fixed; inset: 0; z-index: 50; background: rgba(8, 6, 13, 0.35); opacity: 0; pointer-events: none; transition: opacity 0.2s; }
+    .moverlay.shown { opacity: 1; pointer-events: auto; }
+    .mpanel { position: fixed; top: 0; bottom: 0; left: 0; z-index: 51; display: flex; flex-direction: column; width: min(300px, 85vw); box-sizing: border-box; padding: 16px; background: #fff; border-right: 1px solid var(--border); box-shadow: 4px 0 24px rgba(8, 6, 13, 0.08); transform: translateX(-102%); transition: transform 0.2s ease; overflow-y: auto; }
+    @media (prefers-color-scheme: dark) { .mpanel { background: #16141a; } }
+    .mpanel.open { transform: none; }
+    @media (prefers-reduced-motion: reduce) { .mpanel, .moverlay { transition: none; } }
+    .mhead { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; font-size: 20px; }
+    .mclose { width: 36px; height: 36px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--text); font-size: 26px; line-height: 1; cursor: pointer; }
+    .mpanel ul { list-style: none; margin: 0; padding: 0; }
+    .mpanel li { margin: 0; }
+    .mpanel li a { display: flex; align-items: center; gap: 12px; padding: 12px 10px; border-radius: 10px; color: var(--text); text-decoration: none; }
+    .mpanel li a:hover, .mclose:hover { background: rgba(170, 59, 255, 0.1); }
+    .mi { width: 24px; text-align: center; }
+    .mbeta { margin-left: auto; padding: 1px 7px; border: 1px solid var(--accent); border-radius: 999px; color: var(--accent); font-size: 11px; font-weight: 600; text-transform: uppercase; }
+    .mfoot { margin-top: auto; padding-top: 16px; font-size: 13px; color: var(--muted); }
+    .mfoot a[aria-current] { font-weight: 700; }
   </style>
 </head>
 <body>
 <main>
   <div class="top">
-    <a href="/">← PrijsVink</a>
+    <div class="start">
+      <button type="button" class="mtoggle" aria-expanded="false" aria-controls="site-menu" hidden>
+        <span class="burger" aria-hidden="true"><span></span><span></span><span></span></span>Menu
+      </button>
+      <a href="/" class="brand">PrijsVink</a>
+    </div>
     <div class="lang" role="group" aria-label="Taal / Language" hidden>
       <button type="button" data-set-lang="nl" lang="nl" aria-label="Nederlands" title="Nederlands" aria-pressed="true">NL</button>
       <button type="button" data-set-lang="en" lang="en" aria-label="English" title="English" aria-pressed="false">EN</button>
     </div>
   </div>
+  <div class="moverlay" aria-hidden="true"></div>
+  <nav id="site-menu" class="mpanel" aria-label="Menu" aria-hidden="true" inert>
+    <div class="mhead">
+      <a href="/" class="brand">PrijsVink</a>
+      <button type="button" class="mclose" aria-label="Close / Sluiten">×</button>
+    </div>
+    <ul>
+      <li><a href="/"><span class="mi" aria-hidden="true">🔍</span><span data-lang="nl" lang="nl">Prijzen vergelijken</span><span data-lang="en" lang="en">Compare prices</span></a></li>
+      <li><a href="/bon/"><span class="mi" aria-hidden="true">🧾</span><span data-lang="nl" lang="nl">Check je kassabon</span><span data-lang="en" lang="en">Check your receipt</span></a></li>
+      <li><a href="/route/"><span class="mi" aria-hidden="true">🗺️</span><span data-lang="nl" lang="nl">Boodschappenroute</span><span data-lang="en" lang="en">Shopping route</span><span class="mbeta">beta</span></a></li>
+      <li><a href="/raad/"><span class="mi" aria-hidden="true">🎯</span><span data-lang="nl" lang="nl">Raad de prijs</span><span data-lang="en" lang="en">Guess the price</span></a></li>
+      <li><a href="/blog/"><span class="mi" aria-hidden="true">📰</span><span data-lang="nl" lang="nl">Blog</span><span data-lang="en" lang="en">Blog</span></a></li>
+    </ul>
+    <div class="mfoot"><a href="/privacy/" aria-current="page">Privacy</a> · <span data-lang="nl" lang="nl">Geen trackers</span><span data-lang="en" lang="en">No trackers</span></div>
+  </nav>
   <div data-lang="nl" lang="nl">
   <h1>Privacy</h1>
   <p class="muted">Laatst bijgewerkt: 23 december 2026</p>
@@ -279,6 +322,42 @@
     })
     document.querySelector('.lang').hidden = false
     show(current())
+
+    // Side menu: Esc, the close button or a click outside closes it.
+    var toggle = document.querySelector('.mtoggle')
+    var panel = document.getElementById('site-menu')
+    var overlay = document.querySelector('.moverlay')
+    var overflow = ''
+    function onKey(e) {
+      if (e.key === 'Escape') setOpen(false)
+      if (e.key === 'Tab') {
+        var items = panel.querySelectorAll('a, button')
+        var first = items[0], last = items[items.length - 1]
+        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus() }
+        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus() }
+      }
+    }
+    function setOpen(open) {
+      toggle.setAttribute('aria-expanded', String(open))
+      panel.classList.toggle('open', open)
+      overlay.classList.toggle('shown', open)
+      panel.setAttribute('aria-hidden', String(!open))
+      panel.inert = !open
+      if (open) {
+        overflow = document.body.style.overflow
+        document.body.style.overflow = 'hidden'
+        document.addEventListener('keydown', onKey)
+        panel.querySelector('a').focus()
+      } else {
+        document.body.style.overflow = overflow
+        document.removeEventListener('keydown', onKey)
+        toggle.focus()
+      }
+    }
+    toggle.hidden = false
+    toggle.addEventListener('click', function () { setOpen(true) })
+    panel.querySelector('.mclose').addEventListener('click', function () { setOpen(false) })
+    overlay.addEventListener('click', function () { setOpen(false) })
   })()
 </script>
 </body>
