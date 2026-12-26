@@ -68,15 +68,6 @@ function App() {
         <p className="brand-tagline">
           {t.tagline}
         </p>
-        <p className="brand-receipt">
-          <a href="/bon/">{t.receiptLink}</a>{t.receiptRest}
-        </p>
-        <p className="brand-receipt">
-          <a href="/raad/">{t.gameLink}</a>{t.gameRest}
-        </p>
-        <p className="brand-receipt">
-          <a href="/route/">{t.routeLink}</a>{t.routeRest}
-        </p>
       </section>
       <section id="center">
         {/* <div>
