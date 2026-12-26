@@ -149,6 +149,10 @@ export default function RoutePlanner() {
   const [status, setStatus] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  // Reading a receipt photo: progress shows next to the upload button.
+  const [reading, setReading] = useState(false)
+  // Messages show by what the user did last: upload or the check button.
+  const [msgAt, setMsgAt] = useState('form')
   const fileRef = useRef(null)
 
   const setListSaved = (value) => {
@@ -169,7 +173,10 @@ export default function RoutePlanner() {
     event.target.value = ''
     if (!file) return
     setBusy(true)
+    setReading(true)
+    setMsgAt('upload')
     setError('')
+    setStatus(t.loadingOcr)
     try {
       const { text, texts } = await readReceipt(file, setStatus, { reading: t.reading, loading: t.loadingOcr })
       const items = parseReceipt(text)
@@ -183,12 +190,14 @@ export default function RoutePlanner() {
       setError(t.readFailed(e.message))
     } finally {
       setStatus('')
+      setReading(false)
       setBusy(false)
     }
   }
 
   const check = async (event) => {
     event.preventDefault()
+    setMsgAt('form')
     const items = parseShoppingList(list)
     if (!items.length) return setError(t.noItems)
     if (!address.trim()) return setError(t.noAddress)
@@ -250,7 +259,7 @@ export default function RoutePlanner() {
 
   const messages = (
     <>
-      {status && <p className={styles.status} aria-live="polite">{status}</p>}
+      {status && <p className={styles.status} role="status">{status}</p>}
       {error && <p className={styles.error} role="alert">{error}</p>}
     </>
   )
@@ -377,12 +386,14 @@ export default function RoutePlanner() {
           rows={8}
           value={list}
           placeholder={t.listPlaceholder}
+          disabled={reading}
           onChange={(e) => setListSaved(e.target.value)}
         />
         <div className={styles.inputButtons}>
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>{t.uploadReceipt}</button>
           <input ref={fileRef} type="file" accept="image/*" className={styles.hidden} onChange={onFile} />
         </div>
+        {msgAt === 'upload' && messages}
         <p className={styles.privacy}>{t.photoStays}</p>
 
         <label htmlFor="route-address">{t.addressLabel}</label>
@@ -412,7 +423,7 @@ export default function RoutePlanner() {
         <div className={styles.inputButtons}>
           <button type="submit" className={styles.primary} disabled={busy}>{t.next}</button>
         </div>
-        {messages}
+        {msgAt === 'form' && messages}
       </form>
     </div>
   )
