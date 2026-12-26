@@ -16,6 +16,7 @@ const TEXT = {
   nl: {
     title: 'Account',
     lead: 'Log in of maak een account. Je hebt geen wachtwoord nodig: we sturen je een inloglink, of je logt in met een bestaand account.',
+    leadSocial: 'Log in of maak een account met een account dat je al hebt. Geen wachtwoord nodig.',
     emailLabel: 'E-mailadres',
     sendLink: 'Stuur inloglink',
     sending: 'Versturen…',
@@ -51,6 +52,7 @@ const TEXT = {
   en: {
     title: 'Account',
     lead: 'Sign in or create an account. No password needed: we email you a sign-in link, or you sign in with an account you already have.',
+    leadSocial: 'Sign in or create an account with an account you already have. No password needed.',
     emailLabel: 'Email address',
     sendLink: 'Send sign-in link',
     sending: 'Sending…',
@@ -89,7 +91,7 @@ export default function AccountPage() {
   const [lang] = useLang()
   const t = TEXT[lang]
   const [me, setMe] = useState(undefined) // undefined: loading, null: signed out
-  const [methods, setMethods] = useState({ email: true, social: [] })
+  const [methods, setMethods] = useState({ email: false, social: [] })
   const [email, setEmail] = useState('')
   const [name, setName] = useState('')
   const [notice, setNotice] = useState('')
@@ -195,7 +197,8 @@ export default function AccountPage() {
 
       {me === null && (
         <section className={own.card}>
-          <p className={styles.lead}>{t.lead}</p>
+          <p className={styles.lead}>{methods.email ? t.lead : t.leadSocial}</p>
+          {methods.email && (
           <form className={styles.input} onSubmit={submitEmail}>
             <label htmlFor="account-email">{t.emailLabel}</label>
             <input
@@ -211,9 +214,10 @@ export default function AccountPage() {
               <button type="submit" className={styles.primary} disabled={busy}>{busy ? t.sending : t.sendLink}</button>
             </div>
           </form>
+          )}
           {methods.social.length > 0 && (
             <>
-              <p className={styles.muted}>{t.or}</p>
+              {methods.email && <p className={styles.muted}>{t.or}</p>}
               <div className={styles.inputButtons}>
                 {methods.social.map((p) => (
                   <a key={p} className={own.social} href={socialStart(p)}>{t.with(PROVIDER_NAMES[p] ?? p)}</a>
