@@ -3,6 +3,7 @@ import brandImg from './assets/brand-hero.png'
 import './App.css'
 import ProductSearch from './components/ProductSearch'
 import LanguageSwitch from './components/LanguageSwitch'
+import SiteMenu, { ACCOUNTS } from './components/SiteMenu'
 import { useText } from './lib/i18n'
 
 const queryClient = new QueryClient({
@@ -25,7 +26,8 @@ const TEXT = {
     gameRest: ' elke dag één product: weet jij wat het kost?',
     routeLink: 'Boodschappenroute (beta) →',
     routeRest: ' welke winkels bij jou in de buurt zijn samen het goedkoopst?',
-    noTracking: 'Geen cookies, geen trackers',
+    noTracking: ACCOUNTS ? 'Geen trackers. Alleen een inlogcookie als je inlogt.' : 'Geen cookies, geen trackers',
+    account: 'Inloggen',
   },
   en: {
     tagline: 'Compare supermarket prices and find the best deals.',
@@ -35,7 +37,8 @@ const TEXT = {
     gameRest: ' one product every day: do you know what it costs?',
     routeLink: 'Shopping route (beta) →',
     routeRest: ' which shops near you are cheapest together?',
-    noTracking: 'No cookies, no trackers',
+    noTracking: ACCOUNTS ? 'No trackers. Only a sign-in cookie when you sign in.' : 'No cookies, no trackers',
+    account: 'Sign in',
   },
 }
 
@@ -45,7 +48,13 @@ function App() {
   return (
     <>
       <div className="lang-bar">
-        <LanguageSwitch />
+        <div className="top-menu">
+          <SiteMenu brand={false} />
+        </div>
+        <div className="top-links">
+          {ACCOUNTS && <a href="/account/">{t.account}</a>}
+          <LanguageSwitch />
+        </div>
       </div>
       <section className="brand-intro">
         <img

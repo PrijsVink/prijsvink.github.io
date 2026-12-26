@@ -42,8 +42,8 @@
   <p class="muted">Laatst bijgewerkt: 23 december 2026</p>
 
   <p>PrijsVink vergelijkt supermarktprijzen. Je hebt geen account nodig en we
-  plaatsen geen cookies en geen trackers. Deze pagina legt uit welke gegevens
-  we wel verwerken als je zoekt.</p>
+  plaatsen geen trackers. Alleen als je inlogt, zetten we één inlogcookie.
+  Deze pagina legt uit welke gegevens we wel verwerken.</p>
 
   <h2>Wat we bewaren als je zoekt</h2>
   <ul>
@@ -87,6 +87,17 @@
   Je pogingen en je score blijven in je browser (localStorage) en worden niet
   verstuurd.</p>
 
+  <h2>Account (optioneel)</h2>
+  <p>Met een <a href="/account/">account</a> bewaren we je e-mailadres, een
+  naam als je die invult, je taal, je rol (gebruiker, supporter, moderator of
+  beheerder), wanneer je het account maakte en laatst inlogde, en welke
+  inlogdienst (Google, GitHub) je koppelde. Een inloglink per e-mail werkt 15
+  minuten en één keer. Als je inlogt, zetten we één cookie
+  (<code>__Host-pv_session</code>, 30 dagen) op auth.prijsvink.xyz; dat is nodig
+  om ingelogd te blijven, er wordt niets mee gevolgd. Van die cookie bewaren
+  we alleen een hash. Op de accountpagina download je je gegevens of verwijder
+  je je account; dan wissen we alles direct.</p>
+
   <h2>Hoe lang</h2>
   <ul>
     <li>Losse zoekopdrachten met bezoekerscode: <strong>90 dagen</strong>, daarna
@@ -103,6 +114,9 @@
     <tr><td>Render Services, Inc.</td><td>De zoekdienst (API)</td></tr>
     <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Levert de tekstherkenning voor de kassabonpagina, alleen als je die gebruikt</td></tr>
     <tr><td>PDOK (Kadaster)</td><td>Zoekt het adres op dat je typt op de boodschappenroute-pagina</td></tr>
+    <tr><td>Cloudflare (D1, Workers)</td><td>Bewaart accounts en verwerkt het inloggen</td></tr>
+    <tr><td>Resend</td><td>Verstuurt de inloglink per e-mail</td></tr>
+    <tr><td>Google, GitHub</td><td>Alleen als je daarmee inlogt</td></tr>
   </table>
   <p>Deze bedrijven kunnen technische gegevens zoals je IP-adres verwerken
   om hun dienst te leveren. Ze zijn gevestigd in de VS; doorgifte gebeurt op
@@ -131,8 +145,8 @@
   <p class="muted">Last updated: 23 December 2026</p>
 
   <p>PrijsVink compares supermarket prices. You do not need an account, and
-  we do not use cookies or trackers. This page explains which data we do
-  process when you search.</p>
+  we do not use trackers. Only when you sign in do we set one sign-in
+  cookie. This page explains which data we do process.</p>
 
   <h2>What we store when you search</h2>
   <ul>
@@ -174,6 +188,17 @@
   Your guesses and your score stay in your browser (localStorage) and are not
   sent.</p>
 
+  <h2>Account (optional)</h2>
+  <p>With an <a href="/account/">account</a> we store your email address, a
+  name if you fill one in, your language, your role (user, supporter,
+  moderator or admin), when you created the account and last signed in, and
+  which sign-in service (Google, GitHub) you linked. An email sign-in link
+  works for 15 minutes and once. When you sign in, we set one cookie
+  (<code>__Host-pv_session</code>, 30 days) on auth.prijsvink.xyz; it is needed
+  to keep you signed in and tracks nothing. We store only a hash of it. On the
+  account page you can download your data or delete your account; then we
+  erase everything at once.</p>
+
   <h2>How long</h2>
   <ul>
     <li>Single searches with a visitor code: <strong>90 days</strong>, then
@@ -190,6 +215,9 @@
     <tr><td>Render Services, Inc.</td><td>The search service (API)</td></tr>
     <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Delivers the text recognition for the receipt page, only when you use it</td></tr>
     <tr><td>PDOK (Kadaster)</td><td>Looks up the address you type on the shopping route page</td></tr>
+    <tr><td>Cloudflare (D1, Workers)</td><td>Stores accounts and handles signing in</td></tr>
+    <tr><td>Resend</td><td>Sends the sign-in link by email</td></tr>
+    <tr><td>Google, GitHub</td><td>Only when you sign in with them</td></tr>
   </table>
   <p>These companies can process technical data such as your IP address to
   provide their service. They are based in the US; transfers are based on the

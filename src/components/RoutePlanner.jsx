@@ -8,6 +8,7 @@ import { BATCH_SIZE, matchNames, readReceipt } from '../lib/receiptOcr'
 import { MODES, TIME_VALUE, extractAddress, geocode, mapsLink, nearestBranches, parseShoppingList, routePlans } from '../lib/route'
 import { useLang } from '../lib/i18n'
 import LanguageSwitch from './LanguageSwitch'
+import SiteMenu from './SiteMenu'
 
 const LIST_KEY = 'prijsvink.route.list.v1'
 const ADDRESS_KEY = 'prijsvink.route.address.v1'
@@ -249,7 +250,7 @@ export default function RoutePlanner() {
   const header = (
     <header className={styles.header}>
       <div className={styles.topBar}>
-        <a href="/" className={styles.back}>← PrijsVink</a>
+        <SiteMenu />
         <LanguageSwitch />
       </div>
       <h1>{t.title} <span className={own.beta}>{t.beta}</span></h1>

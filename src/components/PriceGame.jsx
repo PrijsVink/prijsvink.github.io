@@ -4,6 +4,7 @@ import logos from './ProductSearch.module.css'
 import { API_BASE, supermarketMap } from '../supermarkets'
 import { formatEuro } from '../lib/receipt'
 import LanguageSwitch from './LanguageSwitch'
+import SiteMenu from './SiteMenu'
 import { useLang } from '../lib/i18n'
 import {
   EMPTY_STATS, MAX_GUESSES, currentStreak, gameState, localDate, parseEuro, shareText, updateStats,
@@ -158,7 +159,7 @@ export default function PriceGame() {
     <div className={styles.page}>
       <header>
         <div className={styles.topBar}>
-          <a href="/" className={styles.back}>← PrijsVink</a>
+          <SiteMenu />
           <LanguageSwitch />
         </div>
         <h1>{t.title}{product?.number > 0 ? ` #${product.number}` : ''}</h1>

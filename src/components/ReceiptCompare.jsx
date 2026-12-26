@@ -13,6 +13,7 @@ import {
 import { BATCH_SIZE, matchNames, readReceipt } from '../lib/receiptOcr'
 import { useLang } from '../lib/i18n'
 import LanguageSwitch from './LanguageSwitch'
+import SiteMenu from './SiteMenu'
 
 const STORAGE_KEY = 'prijsvink.receipt.v1'
 const SHOP_KEY = 'prijsvink.receipt.shop.v1'
@@ -279,7 +280,7 @@ export default function ReceiptCompare() {
     <div className={styles.page}>
       <header className={styles.header}>
         <div className={styles.topBar}>
-          <a href="/" className={styles.back}>← PrijsVink</a>
+          <SiteMenu />
           <LanguageSwitch />
         </div>
         <h1>{t.title}</h1>

@@ -108,3 +108,18 @@
 .nowrapParts strong {
   white-space: nowrap;
 }
+
+.social {
+  display: inline-block;
+  padding: 10px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.card .danger {
+  color: #b42318;
+  border-color: #b42318;
+}

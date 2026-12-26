@@ -156,9 +156,42 @@
   right: 20px;
 }
 
+.lang-bar > .top-menu {
+  right: auto;
+  left: 20px;
+}
+
 @media (max-width: 480px) {
   .lang-bar > * {
     top: 10px;
     right: 12px;
+  }
+
+  .lang-bar > .top-menu {
+    left: 12px;
+  }
+}
+
+.top-links {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.top-links > a {
+  color: var(--accent);
+  text-decoration: none;
+  font-weight: 600;
+  font-size: 14px;
+}
+
+/* Room for the menu button and language switch above the logo. */
+.brand-intro {
+  padding-top: 72px;
+}
+
+@media (max-width: 480px) {
+  .brand-intro {
+    padding-top: 60px;
   }
 }

@@ -1,0 +1,176 @@
+/* Two-class selectors where needed: the page modules style every button
+   inside .page, and these must win. */
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.bar .toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 0;
+  margin: 0;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text-h);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.bar .toggle:hover {
+  border-color: var(--accent-border);
+}
+
+.burger {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.burger span {
+  display: block;
+  width: 14px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
+}
+
+.brand,
+.panelBrand {
+  color: var(--accent);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  background: rgba(8, 6, 13, 0.35);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.2s;
+}
+
+.overlay.shown {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.panel {
+  position: fixed;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 51;
+  display: flex;
+  flex-direction: column;
+  width: min(300px, 85vw);
+  box-sizing: border-box;
+  padding: 16px;
+  background: var(--bg);
+  border-right: 1px solid var(--border);
+  box-shadow: 4px 0 24px rgba(8, 6, 13, 0.08);
+  transform: translateX(-102%);
+  transition: transform 0.2s ease;
+  text-align: left;
+  overflow-y: auto;
+}
+
+.panel.open {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .panel,
+  .overlay {
+    transition: none;
+  }
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px;
+  font-size: 20px;
+}
+
+.panel .close {
+  min-height: 0;
+  margin: 0;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-h);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.panel .close:hover {
+  background: var(--accent-bg);
+}
+
+.links {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.links a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 10px;
+  border-radius: 10px;
+  color: var(--text-h);
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.links a:hover {
+  background: var(--accent-bg);
+}
+
+.links a[aria-current='page'] {
+  background: var(--accent-bg);
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.icon {
+  width: 24px;
+  text-align: center;
+}
+
+.beta {
+  margin-left: auto;
+  padding: 1px 7px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.foot {
+  margin-top: auto;
+  padding-top: 16px;
+  font-size: 13px;
+  color: var(--text);
+}
+
+.foot a {
+  color: var(--accent);
+}
