@@ -360,6 +360,7 @@ const SHOP_PATTERNS = [
   ['poiesz_nl', /\bpoiesz\b/i],
   ['plus_nl', /\bplus\b/i],
   ['oriental_nl', /amazing\s*oriental|orientalwebshop/i],
+  ['da_nl', /drogisterij\s*da\b|\bda\.nl\b/i],
 ]
 // Names that are unique enough to trust anywhere on the receipt (the
 // footer often has "www.ah.nl" or "Bedankt voor uw bezoek aan Jumbo").
