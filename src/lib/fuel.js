@@ -38,9 +38,15 @@ export function stationsQuery({ fuel, place, radius, limit = 30 }) {
   return params.toString()
 }
 
-/** Google Maps directions to a station. */
-export const stationMapsLink = (station) =>
-  `https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lon}`
+/**
+ * Google Maps driving directions to a station. From the searched place when
+ * there is one; otherwise Google starts from the visitor's own location.
+ */
+export function stationMapsLink(station, from = null) {
+  const params = new URLSearchParams({ api: '1', destination: `${station.lat},${station.lon}`, travelmode: 'driving' })
+  if (from) params.set('origin', `${from.lat},${from.lon}`)
+  return `https://www.google.com/maps/dir/?${params}`
+}
 
 /** "2026-12-28T13:58:06+00:00" -> local "14:58" today, else "28-12 14:58". */
 export function formatChecked(iso, now = new Date()) {

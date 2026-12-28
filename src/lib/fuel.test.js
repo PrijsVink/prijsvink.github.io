@@ -20,7 +20,10 @@ test('query rounds the position to about 1 km', () => {
 })
 
 test('maps link and checked time', () => {
-  assert.equal(stationMapsLink({ lat: 52.1, lon: 4.5 }), 'https://www.google.com/maps/dir/?api=1&destination=52.1,4.5')
+  assert.equal(stationMapsLink({ lat: 52.1, lon: 4.5 }),
+    'https://www.google.com/maps/dir/?api=1&destination=52.1%2C4.5&travelmode=driving')
+  assert.equal(stationMapsLink({ lat: 52.1, lon: 4.5 }, { lat: 52.37, lon: 4.89 }),
+    'https://www.google.com/maps/dir/?api=1&destination=52.1%2C4.5&travelmode=driving&origin=52.37%2C4.89')
   const now = new Date('2026-12-28T15:00:00')
   assert.match(formatChecked(new Date('2026-12-28T14:05:00').toISOString(), now), /^14:05$/)
   assert.match(formatChecked(new Date('2026-12-27T09:30:00').toISOString(), now), /^27-12 09:30$/)

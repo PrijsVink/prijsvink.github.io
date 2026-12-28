@@ -209,7 +209,7 @@ export default function FuelPrices() {
                   <span className={styles.advised}>{t.advised} <s>{formatFuelPrice(s.advised_price)}</s></span>
                 )}
                 {s.lat != null && (
-                  <a className={styles.route} href={stationMapsLink(s)} target="_blank" rel="noopener noreferrer">{t.route} →</a>
+                  <a className={styles.route} href={stationMapsLink(s, place)} target="_blank" rel="noopener noreferrer">{t.route} →</a>
                 )}
               </div>
             </li>
