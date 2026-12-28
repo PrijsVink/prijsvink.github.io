@@ -83,7 +83,7 @@ const TEXT = {
     perKg: (price) => `${price}/kg`,
     weighedTitle: 'Gewogen product: we vergelijken de prijs voor hetzelfde gewicht.',
     dealNotUsed: 'Actie geldt pas bij meer stuks; nu gerekend tegen de gewone prijs.',
-    otherSizeTitle: 'De prijs wijkt veel af van wat je betaalde: mogelijk een andere verpakking.',
+    otherSizeTitle: 'Andere of onbekende verpakking, of de prijs wijkt veel af. Telt niet mee in de besparing tot je dit product kiest.',
     otherSize: 'andere maat?',
     removeItem: (name) => `Verwijder ${name}`,
     addProduct: 'Product toevoegen',
@@ -144,7 +144,7 @@ const TEXT = {
     perKg: (price) => `${price}/kg`,
     weighedTitle: 'Weighed product: we compare the price for the same weight.',
     dealNotUsed: 'The offer needs more items; counted at the regular price.',
-    otherSizeTitle: 'The price is very different from what you paid: maybe a different pack size.',
+    otherSizeTitle: 'Other or unknown pack size, or a very different price. Not counted in the saving until you pick this product.',
     otherSize: 'other size?',
     removeItem: (name) => `Remove ${name}`,
     addProduct: 'Add product',
@@ -347,7 +347,8 @@ export default function ReceiptCompare() {
               {rows.map(({ item, id, raw, candidates, choice = 0, chosen, query }) => {
                 const pick = candidates?.[choice]
                 const cost = pick ? pick.cost : null
-                const saving = cost != null && item.paid ? item.paid - cost : null
+                // An unsure match (other or unknown size, odd price) shows no saving until picked.
+                const saving = cost != null && item.paid && (pick?.plausible || chosen) ? item.paid - cost : null
                 return (
                   <tr key={id}>
                     <td>

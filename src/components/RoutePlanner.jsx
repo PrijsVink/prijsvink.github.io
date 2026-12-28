@@ -6,7 +6,7 @@ import { supermarketMap } from '../supermarkets'
 import { formatEuro, parseReceipt, rankCandidates } from '../lib/receipt'
 import { BATCH_SIZE, matchNames, readReceipt } from '../lib/receiptOcr'
 import {
-  MODES, ROUTE_LIMITS, TIME_VALUE, extractAddress, geocode, mapsLink, nearestBranches, parseShoppingList, routePlans,
+  MIN_SAVINGS, MODES, ROUTE_LIMITS, TIME_VALUE, extractAddress, geocode, mapsLink, nearestBranches, parseShoppingList, routePlans,
   searchRadius,
 } from '../lib/route'
 import { useLang } from '../lib/i18n'
@@ -17,6 +17,7 @@ const LIST_KEY = 'prijsvink.route.list.v1'
 const ADDRESS_KEY = 'prijsvink.route.address.v1'
 const MODE_KEY = 'prijsvink.route.mode.v1'
 const LIMIT_KEY = 'prijsvink.route.maxkm.v1' // 0 = automatic
+const SAVING_KEY = 'prijsvink.route.minsaving.v1' // euros an extra shop must save
 
 const shopName = (id) => supermarketMap[id] ?? id
 const km = (value) => `${value.toFixed(1).replace('.', ',')} km`
@@ -64,6 +65,9 @@ const TEXT = {
     limitLabel: 'Langste route (heen en terug)',
     limitAuto: (dist) => `Automatisch (winkels tot ${dist})`,
     limitShort: (dist) => `max. ${dist}`,
+    savingLabel: 'Extra winkel alleen als die minstens',
+    savingAny: 'elk bedrag',
+    savingAfter: 'scheelt (na reiskosten)',
     modes: { walk: 'Lopen', bike: 'Fiets', car: 'Auto' },
     next: 'Controleren',
     findingAddress: 'Adres zoeken…',
@@ -112,6 +116,9 @@ const TEXT = {
     limitLabel: 'Longest route (there and back)',
     limitAuto: (dist) => `Automatic (shops up to ${dist})`,
     limitShort: (dist) => `max. ${dist}`,
+    savingLabel: 'Another shop only if it saves at least',
+    savingAny: 'any amount',
+    savingAfter: '(after travel costs)',
     modes: { walk: 'Walk', bike: 'Bike', car: 'Car' },
     next: 'Check',
     findingAddress: 'Looking up address…',
@@ -155,6 +162,10 @@ export default function RoutePlanner() {
     const saved = Number(load(LIMIT_KEY, 0))
     return ROUTE_LIMITS.includes(saved) ? saved : 0
   })
+  const [minSaving, setMinSaving] = useState(() => {
+    const saved = Number(load(SAVING_KEY, 0))
+    return MIN_SAVINGS.includes(saved) ? saved : 0
+  })
   const [fromReceipt, setFromReceipt] = useState(false)
   // 'input' -> 'confirm' ({ items, place }) -> 'result' ({ rows, near, place })
   const [step, setStep] = useState('input')
@@ -185,6 +196,11 @@ export default function RoutePlanner() {
   const setMaxRouteKmSaved = (value) => {
     setMaxRouteKm(value)
     save(LIMIT_KEY, value)
+  }
+  const setMinSavingSaved = (value) => {
+    setMinSaving(value)
+    save(SAVING_KEY, value)
+    setChoice(null) // show the new best plan
   }
 
   const onFile = async (event) => {
@@ -315,7 +331,7 @@ export default function RoutePlanner() {
   }
 
   if (step === 'result' && result) {
-    const { plans, best } = routePlans(result.rows, result.near, result.place, result.mode, result.maxRouteKm)
+    const { plans, best } = routePlans(result.rows, result.near, result.place, result.mode, result.maxRouteKm, minSaving)
     const shown = plans.find((p) => p.shops === choice) ?? best
     return (
       <div className={styles.page}>
@@ -330,6 +346,17 @@ export default function RoutePlanner() {
             <p className={styles.warn}>{t.noneNear(km(searchRadius(result.mode, result.maxRouteKm)))}</p>
           ) : (
             <>
+              {plans.length > 1 && (
+                <label className={own.limit}>
+                  <span>{t.savingLabel}</span>
+                  <select value={minSaving} onChange={(e) => setMinSavingSaved(Number(e.target.value))}>
+                    {MIN_SAVINGS.map((value) => (
+                      <option key={value} value={value}>{value ? formatEuro(value) : t.savingAny}</option>
+                    ))}
+                  </select>
+                  <span className={styles.muted}>{t.savingAfter}</span>
+                </label>
+              )}
               <div className={styles.planChoice} role="group">
                 {plans.map((p) => (
                   <button

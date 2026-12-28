@@ -471,8 +471,11 @@ export const costOf = (c, item) => c.cost ?? c.lowest_price * (item?.qty || 1)
 /**
  * Rank search results for one item. Best match first:
  *   1. query words found in the title,
- *   2. plausible: same pack size when the receipt shows one, and a price
- *      near what was paid for one unit (a 4-pack is not one bottle),
+ *   2. plausible: same pack size when the receipt shows one (a candidate
+ *      whose size cannot be read is not plausible then: "1 banaan" is not
+ *      "1 kg bananen"), and a price near what was paid for one unit (a
+ *      4-pack is not one bottle). Not plausible = not in the savings unless
+ *      the user picks it,
  *   3. fewest extra words in the title ("halfvolle melk" before
  *      "koffiemelk halfvolle"),
  *   4. lowest price.
@@ -492,7 +495,8 @@ export function rankCandidates(item, query, results) {
         ? (priced.cost != null && item.paid > 0 ? priced.cost / item.paid : priced.cost != null ? 1 : 0)
         : unitPaid ? r.lowest_price / unitPaid : 1
       const haveSize = wantSize ? parseSize(r.unit_size) ?? parseSize(r.title) : null
-      const sizeOk = wantSize && haveSize ? haveSize / wantSize >= 0.8 && haveSize / wantSize <= 1.25 : null
+      // Receipt shows a size: the candidate must show a comparable one.
+      const sizeOk = wantSize ? Boolean(haveSize) && haveSize / wantSize >= 0.8 && haveSize / wantSize <= 1.25 : null
       const plausible = ratio >= 0.35 && ratio <= 1.6 && sizeOk !== false
       const cost = priced.cost ?? r.lowest_price * (item.qty || 1)
       return { ...r, score, plausible, sizeOk, cover: coverage(query, r.title), cost, perKg: priced.perKg, deal: priced.deal, dealUsed: Boolean(priced.dealUsed) }

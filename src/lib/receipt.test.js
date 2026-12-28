@@ -304,3 +304,17 @@ test('quantity column: a leading number is the quantity even when the unit price
   const salmon = items.find((i) => /ZALM/.test(i.name))
   assert.deepEqual([salmon.name, salmon.qty, salmon.paid], ['GEROOKTE ZALM', 4, 9.1])
 })
+
+test('a candidate without a comparable size is not plausible when the receipt shows one', () => {
+  const item = parseReceipt('BANANEN 1 KG 1,79')[0]
+  const ranked = rankCandidates(item, 'bananen', [
+    { retailer: 'lidl_nl', title: 'Bananen', unit_size: '1 kg', lowest_price: 1.29 },
+    { retailer: 'spar_nl', title: 'Banaan', unit_size: '1 stuk', lowest_price: 1.0 },
+  ])
+  const byShop = Object.fromEntries(ranked.map((c) => [c.retailer, c]))
+  assert.equal(byShop.lidl_nl.plausible, true)
+  assert.equal(byShop.spar_nl.plausible, false)
+  const plan = shoppingPlan([{ item, candidates: ranked }])
+  assert.equal(plan.stores[0].shop, 'lidl_nl')
+  assert.ok(Math.abs(plan.saving - 0.5) < 0.001) // 28%, not 44%
+})

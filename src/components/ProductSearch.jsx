@@ -36,6 +36,7 @@ const TEXT = {
     sameLoading: 'Zoeken op barcode...',
     sameNone: 'Met deze barcode niet gevonden bij andere winkels.',
     sameError: 'Barcode zoeken lukte niet.',
+    unitPriceTitle: 'Prijs per kilo of liter, uit de verpakkingsgrootte',
   },
   en: {
     locale: 'en-GB',
@@ -68,8 +69,15 @@ const TEXT = {
     sameLoading: 'Searching by barcode...',
     sameNone: 'Not found with this barcode at other shops.',
     sameError: 'Barcode search failed.',
+    unitPriceTitle: 'Price per kilo or litre, from the pack size',
   },
 }
+
+// "€ 1,51 per l" from the API's unit_price / unit_price_unit (per kg or litre).
+const formatUnitPrice = (item) =>
+  item.unit_price != null && item.unit_price_unit
+    ? `€${item.unit_price.toFixed(2).replace('.', ',')}/${item.unit_price_unit}`
+    : null
 
 // Every shop that sells the product with this barcode, cheapest first.
 async function fetchByEan({ queryKey }) {
@@ -97,6 +105,7 @@ function SameBarcode({ item, t }) {
           <span className={styles.sameTitle}>{`${p.title} ${p.unit_size || ''}`.trim()}</span>
           <span className={styles.priceTag}>€{p.lowest_price}</span>
           {p.regular_price && <s className={styles.regularPrice}>€{p.regular_price}</s>}
+          {formatUnitPrice(p) && <span className={styles.unitPrice}>{formatUnitPrice(p)}</span>}
           {p.is_bonus && p.value_note && <span className={styles.bonusBadge}>{p.value_note}</span>}
         </li>
       ))}
@@ -546,6 +555,11 @@ export default function ProductSearch() {
                       <s className={styles.regularPrice}>
                         €{item.regular_price}
                       </s>
+                    )}
+                    {formatUnitPrice(item) && (
+                      <span className={styles.unitPrice} title={t.unitPriceTitle}>
+                        {formatUnitPrice(item)}
+                      </span>
                     )}
                   </td>
 

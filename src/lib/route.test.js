@@ -69,6 +69,9 @@ test('route plans: a second shop is worth it only when it saves more than the tr
   assert.deepEqual(plans.map((p) => p.shops), [1, 2])
   assert.equal(best.shops, 2)
   assert.equal(best.missing.length, 0)
+  // The second shop saves about €2.50 after the walk: not with a €5 minimum.
+  assert.equal(routePlans(rows, near, home, 'walk', 0, 5).best.shops, 1)
+  assert.equal(routePlans(rows, near, home, 'walk', 0, 1).best.shops, 2)
 
   // Same saving, but the other shop is far away by foot: stay with one.
   const far = { ...near, jm_nl: [{ shop: 'jm_nl', lat: 52.02, lon: 4.02, address: 'far' }] }

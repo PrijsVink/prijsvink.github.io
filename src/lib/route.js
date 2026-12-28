@@ -89,6 +89,8 @@ export function parseShoppingList(text) {
 
 /** Choices for the longest trip (home, shops, home) in road km; 0 = automatic (MODES[mode].maxKm). */
 export const ROUTE_LIMITS = [0, 3, 5, 10, 15, 20, 30, 50]
+/** Euros an extra shop must save (after travel) before it is suggested. */
+export const MIN_SAVINGS = [0, 1, 2, 3, 5, 10]
 
 /**
  * How far from home to look for branches. Automatic: the mode's maxKm.
@@ -190,7 +192,7 @@ function shopSets(shops, max) {
  *   missing: [item], products, km, minutes, travel, total }], best } or
  * { plans: [], best: null } when no shop near has any product.
  */
-export function routePlans(rows, near, home, mode, maxRouteKm = 0) {
+export function routePlans(rows, near, home, mode, maxRouteKm = 0, minSaving = 0) {
   const entries = rows
     .filter((row) => row.candidates)
     .map((row) => ({ item: row.item, options: bestPerShop(row) }))
@@ -237,9 +239,13 @@ export function routePlans(rows, near, home, mode, maxRouteKm = 0) {
   }
   const plans = Object.values(bySize).sort((a, b) => a.shops - b.shops)
   if (plans.length === 0) return { plans, best: null }
-  // Best: fewest missing products first, then lowest cost with travel.
-  const best = plans.reduce((a, b) =>
-    b.missing.length < a.missing.length || (b.missing.length === a.missing.length && b.score < a.score) ? b : a)
+  // Best: fewest missing products first, then lowest cost with travel. A
+  // plan with more shops must beat the smaller one by at least minSaving.
+  const best = plans.reduce((a, b) => {
+    if (b.missing.length !== a.missing.length) return b.missing.length < a.missing.length ? b : a
+    const margin = b.shops > a.shops ? minSaving : 0
+    return b.score < a.score - margin ? b : a
+  })
   return { plans, best }
 }
 
