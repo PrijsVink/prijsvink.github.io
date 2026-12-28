@@ -75,6 +75,7 @@
       <li><a href="/"><span class="mi" aria-hidden="true">🔍</span><span data-lang="nl" lang="nl">Prijzen vergelijken</span><span data-lang="en" lang="en">Compare prices</span></a></li>
       <li><a href="/bon/"><span class="mi" aria-hidden="true">🧾</span><span data-lang="nl" lang="nl">Check je kassabon</span><span data-lang="en" lang="en">Check your receipt</span></a></li>
       <li><a href="/route/"><span class="mi" aria-hidden="true">🗺️</span><span data-lang="nl" lang="nl">Boodschappenroute</span><span data-lang="en" lang="en">Shopping route</span><span class="mbeta">beta</span></a></li>
+      <li><a href="/tanken/"><span class="mi" aria-hidden="true">⛽</span><span data-lang="nl" lang="nl">Tankprijzen</span><span data-lang="en" lang="en">Fuel prices</span><span class="mbeta">beta</span></a></li>
       <li><a href="/raad/"><span class="mi" aria-hidden="true">🎯</span><span data-lang="nl" lang="nl">Raad de prijs</span><span data-lang="en" lang="en">Guess the price</span></a></li>
       <li><a href="/blog/"><span class="mi" aria-hidden="true">📰</span><span data-lang="nl" lang="nl">Blog</span><span data-lang="en" lang="en">Blog</span></a></li>
     </ul>
@@ -125,6 +126,14 @@
   adres en vervoer blijven in je browser (localStorage). Klik je op de
   route-knop, dan opent Google Maps met je adres en de winkels.</p>
 
+  <h2>Tankprijzen (beta)</h2>
+  <p>Op <a href="/tanken/">Tankprijzen</a> zoeken we het adres dat je typt
+  op bij PDOK (Kadaster). Gebruik je „Gebruik mijn locatie”, dan vraagt je
+  browser eerst toestemming. Naar onze API sturen we alleen een afgeronde
+  positie (twee decimalen, ongeveer 1 km) om de tankstations in de buurt te
+  vinden; die bewaren of loggen we niet. Klik je op Route, dan opent Google
+  Maps met het tankstation.</p>
+
   <h2>Raad de prijs</h2>
   <p>Op <a href="/raad/">Raad de prijs</a> halen we het product van de dag op.
   Je pogingen en je score blijven in je browser (localStorage) en worden niet
@@ -164,7 +173,7 @@
     <tr><td>Cloudflare, Inc.</td><td>Beveiliging en doorsturen van verkeer naar de zoekdienst; opslag van de zoekgegevens (Cloudflare D1, regio West-Europa)</td></tr>
     <tr><td>Render Services, Inc.</td><td>De zoekdienst (API)</td></tr>
     <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Levert de tekstherkenning voor de kassabonpagina, alleen als je die gebruikt</td></tr>
-    <tr><td>PDOK (Kadaster)</td><td>Zoekt het adres op dat je typt op de boodschappenroute-pagina</td></tr>
+    <tr><td>PDOK (Kadaster)</td><td>Zoekt het adres op dat je typt op de boodschappenroute- en tankprijzenpagina</td></tr>
     <tr><td>Cloudflare (D1, Workers)</td><td>Bewaart accounts en verwerkt het inloggen</td></tr>
     <tr><td>Resend</td><td>Verstuurt de inloglink per e-mail</td></tr>
     <tr><td>Google, GitHub</td><td>Alleen als je daarmee inlogt</td></tr>
@@ -234,6 +243,14 @@
   and travel mode stay in your browser (localStorage). If you click the
   route button, Google Maps opens with your address and the shops.</p>
 
+  <h2>Fuel prices (beta)</h2>
+  <p>On <a href="/tanken/">Fuel prices</a> we look up the address you type
+  at PDOK (the Dutch land registry). If you use "Use my location", your
+  browser asks for permission first. We send our API only a rounded
+  position (two decimals, about 1 km) to find nearby stations; we do not
+  store or log it. If you click Directions, Google Maps opens with the
+  station.</p>
+
   <h2>Guess the price</h2>
   <p>On <a href="/raad/">Guess the price</a> we fetch the product of the day.
   Your guesses and your score stay in your browser (localStorage) and are not
@@ -273,7 +290,7 @@
     <tr><td>Cloudflare, Inc.</td><td>Security and forwarding of traffic to the search service; storage of the search data (Cloudflare D1, region Western Europe)</td></tr>
     <tr><td>Render Services, Inc.</td><td>The search service (API)</td></tr>
     <tr><td>jsDelivr (Prospect One / Cloudflare, Fastly)</td><td>Delivers the text recognition for the receipt page, only when you use it</td></tr>
-    <tr><td>PDOK (Kadaster)</td><td>Looks up the address you type on the shopping route page</td></tr>
+    <tr><td>PDOK (Kadaster)</td><td>Looks up the address you type on the shopping route and fuel prices pages</td></tr>
     <tr><td>Cloudflare (D1, Workers)</td><td>Stores accounts and handles signing in</td></tr>
     <tr><td>Resend</td><td>Sends the sign-in link by email</td></tr>
     <tr><td>Google, GitHub</td><td>Only when you sign in with them</td></tr>
