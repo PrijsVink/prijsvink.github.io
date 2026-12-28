@@ -6,13 +6,14 @@ import { useLang } from '../lib/i18n'
 import LanguageSwitch from './LanguageSwitch'
 import SiteMenu from './SiteMenu'
 import {
-  FUELS, FUEL_CHAINS, RADII, formatChecked, formatDistance, formatFuelPrice, stationMapsLink, stationsQuery,
+  FUELS, FUEL_CHAINS, RADII, formatChecked, formatDay, formatDistance, formatFuelPrice, stationMapsLink,
+  stationsQuery,
 } from '../lib/fuel'
 
 const TEXT = {
   nl: {
     title: 'Tankprijzen',
-    lead: 'Pompprijzen per tankstation, goedkoopste eerst. Alleen TinQ en Tango zetten hun prijzen per station online; die tonen we. Andere merken (Shell, BP, Esso …) doen dat niet.',
+    lead: 'Pompprijzen per tankstation, goedkoopste eerst. Alleen TinQ, Tango en SuperTank zetten hun prijzen per station online; die tonen we. Andere merken (Shell, BP, Esso …) doen dat niet.',
     fuel: 'Brandstof',
     place: 'Adres, postcode of plaats',
     placeHint: 'Leeg = heel Nederland',
@@ -24,11 +25,12 @@ const TEXT = {
     notFound: 'Adres niet gevonden. Probeer je postcode of plaats.',
     loading: 'Prijzen laden…',
     error: 'De prijzen konden niet worden geladen. Probeer het later opnieuw.',
-    none: 'Geen TinQ- of Tango-station met deze brandstof in de buurt. Kies een grotere straal.',
+    none: 'Geen TinQ-, Tango- of SuperTank-station met deze brandstof in de buurt. Kies een grotere straal.',
     near: (label) => `Bij ${label}`,
     cheapestNl: 'Goedkoopste stations in Nederland',
     myPosition: 'je locatie',
     average: (n, price) => `Gemiddeld bij ${n} stations: ${price}`,
+    national: (price, day) => `Landelijk gemiddelde aan de pomp: ${price} (bron: CBS, ${day})`,
     advised: 'adviesprijs',
     checked: (time) => `gecontroleerd ${time}`,
     route: 'Route',
@@ -37,7 +39,7 @@ const TEXT = {
   },
   en: {
     title: 'Fuel prices',
-    lead: 'Pump prices per station, cheapest first. Only TinQ and Tango publish their prices per station online; those are shown here. Other brands (Shell, BP, Esso …) do not.',
+    lead: 'Pump prices per station, cheapest first. Only TinQ, Tango and SuperTank publish their prices per station online; those are shown here. Other brands (Shell, BP, Esso …) do not.',
     fuel: 'Fuel',
     place: 'Address, postcode or town',
     placeHint: 'Empty = whole country',
@@ -49,11 +51,12 @@ const TEXT = {
     notFound: 'Address not found. Try your postcode or town.',
     loading: 'Loading prices…',
     error: 'The prices could not be loaded. Please try again later.',
-    none: 'No TinQ or Tango station with this fuel nearby. Choose a larger radius.',
+    none: 'No TinQ, Tango or SuperTank station with this fuel nearby. Choose a larger radius.',
     near: (label) => `Near ${label}`,
     cheapestNl: 'Cheapest stations in the Netherlands',
     myPosition: 'your location',
     average: (n, price) => `Average at ${n} stations: ${price}`,
+    national: (price, day) => `National average at the pump: ${price} (source: CBS, ${day})`,
     advised: 'advised price',
     checked: (time) => `checked ${time}`,
     route: 'Directions',
@@ -185,6 +188,11 @@ export default function FuelPrices() {
       <h2 className={styles.heading}>{place ? t.near(place.label) : t.cheapestNl}</h2>
       {fuelSummary && (
         <p className={styles.small}>{t.average(fuelSummary.stations, formatFuelPrice(fuelSummary.average))}</p>
+      )}
+      {fuelSummary?.national && (
+        <p className={styles.small}>
+          {t.national(formatFuelPrice(fuelSummary.national.price), formatDay(fuelSummary.national.day, lang))}
+        </p>
       )}
       {message && <p className={styles.error} role="alert">{message}</p>}
       {loading && <p className={styles.small} aria-live="polite">{t.loading}</p>}

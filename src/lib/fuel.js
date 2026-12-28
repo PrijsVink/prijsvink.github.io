@@ -9,7 +9,7 @@ export const FUELS = [
   { code: 'hvo100', nl: 'HVO100', en: 'HVO100' },
 ]
 
-export const FUEL_CHAINS = { tinq_nl: 'TinQ', tango_nl: 'Tango' }
+export const FUEL_CHAINS = { tinq_nl: 'TinQ', tango_nl: 'Tango', supertank_nl: 'SuperTank' }
 
 export const RADII = [5, 10, 25, 50]
 
@@ -55,4 +55,12 @@ export function formatChecked(iso, now = new Date()) {
   const time = date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
   const sameDay = date.toDateString() === now.toDateString()
   return sameDay ? time : `${date.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit' })} ${time}`
+}
+
+/** "2026-12-21" -> "21 dec." (nl) / "21 Dec" (en); unchanged when it is not a date. */
+export function formatDay(day, lang = 'nl') {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '')
+  if (!match) return day ?? ''
+  const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
+  return date.toLocaleDateString(lang === 'en' ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'short' })
 }

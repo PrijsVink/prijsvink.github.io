@@ -1,7 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
-import { supermarkets, supermarketMap } from '../supermarkets'
+import { shopsOfKind, supermarkets, supermarketMap } from '../supermarkets'
 import { useLang } from '../lib/i18n'
 
 const TEXT = {
@@ -14,6 +14,8 @@ const TEXT = {
     searchIn: 'Zoek in supermarkten',
     clearAll: 'Alles wissen',
     selectAll: 'Alles selecteren',
+    kinds: { supermarket: 'Supermarkten', drugstore: 'Drogisterijen', webshop: 'Webshops' },
+    onlyKind: (name) => `Alleen ${name.toLowerCase()} selecteren`,
     dealsTitle: 'Aanbiedingen van deze week',
     compareDeal: (title) => `Vergelijk ${title}`,
     until: (to) => `t/m ${to}`,
@@ -29,6 +31,11 @@ const TEXT = {
     loadingMore: 'Meer aanbiedingen laden...',
     end: 'Einde van de resultaten.',
     none: (term) => `Geen producten gevonden voor "${term}" in de geselecteerde supermarkten.`,
+    sameBarcode: 'Andere winkels',
+    sameBarcodeTitle: 'Zelfde product (zelfde barcode) bij andere winkels',
+    sameLoading: 'Zoeken op barcode...',
+    sameNone: 'Met deze barcode niet gevonden bij andere winkels.',
+    sameError: 'Barcode zoeken lukte niet.',
   },
   en: {
     locale: 'en-GB',
@@ -39,6 +46,8 @@ const TEXT = {
     searchIn: 'Search in supermarkets',
     clearAll: 'Clear all',
     selectAll: 'Select all',
+    kinds: { supermarket: 'Supermarkets', drugstore: 'Drugstores', webshop: 'Web shops' },
+    onlyKind: (name) => `Select only ${name.toLowerCase()}`,
     dealsTitle: 'Deals of the week',
     compareDeal: (title) => `Compare ${title}`,
     until: (to) => `until ${to}`,
@@ -54,7 +63,45 @@ const TEXT = {
     loadingMore: 'Loading more deals...',
     end: 'End of the results.',
     none: (term) => `No products found for "${term}" in the selected supermarkets.`,
+    sameBarcode: 'Other shops',
+    sameBarcodeTitle: 'Same product (same barcode) at other shops',
+    sameLoading: 'Searching by barcode...',
+    sameNone: 'Not found with this barcode at other shops.',
+    sameError: 'Barcode search failed.',
   },
+}
+
+// Every shop that sells the product with this barcode, cheapest first.
+async function fetchByEan({ queryKey }) {
+  const [, ean] = queryKey
+  const response = await fetch(`https://api.prijsvink.xyz/api/v1/products/by-ean?ean=${encodeURIComponent(ean)}`)
+  if (!response.ok) throw new Error('by-ean failed')
+  return (await response.json()).data
+}
+
+function SameBarcode({ item, t }) {
+  const { data, isPending, error } = useQuery({
+    queryKey: ['by-ean', item.ean],
+    queryFn: fetchByEan,
+    staleTime: 10 * 60 * 1000,
+  })
+  if (isPending) return <p className={styles.sameStatus}>{t.sameLoading}</p>
+  if (error) return <p className={styles.sameStatus}>{t.sameError}</p>
+  const others = data.filter((p) => p.retailer !== item.retailer)
+  if (others.length === 0) return <p className={styles.sameStatus}>{t.sameNone}</p>
+  return (
+    <ul className={styles.sameList}>
+      {others.map((p) => (
+        <li key={p.retailer} className={styles.sameItem}>
+          <span className={styles[`${p.retailer}_logo`]} aria-label={supermarketMap[p.retailer]} role="img" />
+          <span className={styles.sameTitle}>{`${p.title} ${p.unit_size || ''}`.trim()}</span>
+          <span className={styles.priceTag}>€{p.lowest_price}</span>
+          {p.regular_price && <s className={styles.regularPrice}>€{p.regular_price}</s>}
+          {p.is_bonus && p.value_note && <span className={styles.bonusBadge}>{p.value_note}</span>}
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 // A link such as /?q=hagelslag (from the price game) starts a search right away.
@@ -80,6 +127,7 @@ export default function ProductSearch() {
   )
 
   const loadMoreRef = useRef(null)
+  const [openEan, setOpenEan] = useState(null) // `${retailer}:${ean}` of the open row
 
   const allSelected = selectedRetailers.size === supermarkets.length
 
@@ -322,6 +370,25 @@ export default function ProductSearch() {
             </button>
           </div>
 
+          <div className={styles.kindButtons}>
+            {Object.entries(t.kinds).map(([kind, name]) => {
+              const ids = shopsOfKind(kind)
+              const active = selectedRetailers.size === ids.length && ids.every((id) => selectedRetailers.has(id))
+              return (
+                <button
+                  key={kind}
+                  type="button"
+                  className={active ? `${styles.kindButton} ${styles.kindButtonActive}` : styles.kindButton}
+                  aria-pressed={active}
+                  title={t.onlyKind(name)}
+                  onClick={() => setSelectedRetailers(new Set(ids))}
+                >
+                  {name}
+                </button>
+              )
+            })}
+          </div>
+
           <div className={styles.retailerGrid}>
             {supermarkets.map((store) => {
               const selected = selectedRetailers.has(store.id)
@@ -412,11 +479,12 @@ export default function ProductSearch() {
             </thead>
 
             <tbody>
-              {filteredProducts.map((item, index) => (
-                <tr
-                  key={item.id || index}
-                  className={styles.tableRow}
-                >
+              {filteredProducts.map((item, index) => {
+                const rowKey = `${item.retailer}:${item.ean}`
+                const open = item.ean && openEan === rowKey
+                return (
+                <Fragment key={item.id || index}>
+                <tr className={styles.tableRow}>
                   <td className={styles.tableCell}>
                     <span>
                       {item.title +
@@ -444,6 +512,18 @@ export default function ProductSearch() {
                           {formatBonusPeriod(item.bonus_valid_from, item.bonus_valid_to)}
                         </span>
                       )}
+
+                    {item.ean && (
+                      <button
+                        type="button"
+                        className={styles.sameButton}
+                        title={t.sameBarcodeTitle}
+                        aria-expanded={open}
+                        onClick={() => setOpenEan(open ? null : rowKey)}
+                      >
+                        {open ? '▾' : '▸'} {t.sameBarcode}
+                      </button>
+                    )}
                   </td>
 
                   <td className={styles.storeCell}>
@@ -473,7 +553,16 @@ export default function ProductSearch() {
                     {formatDate(item.last_updated)}
                   </td>
                 </tr>
-              ))}
+                {open && (
+                  <tr className={styles.sameRow}>
+                    <td colSpan={4}>
+                      <SameBarcode item={item} t={t} />
+                    </td>
+                  </tr>
+                )}
+                </Fragment>
+                )
+              })}
             </tbody>
           </table>
 

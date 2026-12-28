@@ -563,3 +563,80 @@
   font-size: 0.8rem;
   color: var(--text, #6b6375);
 }
+
+/* Same barcode at other shops (under a result row). */
+.sameButton {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 4px;
+  border: none;
+  background: none;
+  color: #2563eb;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sameButton:hover {
+  text-decoration: underline;
+}
+
+.sameRow td {
+  padding: 4px 12px 10px 24px;
+  background: #f7f9fc;
+}
+
+.sameStatus {
+  margin: 4px 0;
+  font-size: 13px;
+  color: #555;
+}
+
+.sameList {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sameItem {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 13px;
+}
+
+.sameTitle {
+  flex: 1;
+  min-width: 0;
+}
+
+/* Quick picks: only supermarkets, drugstores or web shops. */
+.kindButtons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 2px 0 8px;
+}
+
+.kindButton {
+  padding: 3px 10px;
+  border: 1px solid #cfd8e3;
+  border-radius: 999px;
+  background: #fff;
+  color: #333;
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.kindButton:hover {
+  border-color: #0070f3;
+}
+
+.kindButtonActive {
+  border-color: #0070f3;
+  background: #e8f1ff;
+  color: #0050b3;
+}

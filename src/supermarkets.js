@@ -3,22 +3,27 @@
 export const supermarkets = [
   // Albert Heijn is hidden: AH blocks crawling, so its prices are stale.
   // { id: 'ah_nl', name: 'Albert Heijn' },
-  { id: 'jm_nl', name: 'Jumbo' },
-  { id: 'lidl_nl', name: 'Lidl' },
-  { id: 'aldi_nl', name: 'Aldi' },
-  { id: 'dekamarkt_nl', name: 'DekaMarkt' },
-  { id: 'hoogvliet_nl', name: 'Hoogvliet' },
-  { id: 'dirk_nl', name: 'Dirk' },
-  { id: 'spar_nl', name: 'SPAR' },
-  { id: 'vomar_nl', name: 'Vomar' },
-  { id: 'poiesz_nl', name: 'Poiesz' },
-  // Web shop (Amazing Oriental): web shop prices, plus shipping.
-  { id: 'oriental_nl', name: 'Amazing Oriental' },
-  // Drugstore (drogisterij): care, health and household products.
-  { id: 'da_nl', name: 'DA' },
-  // Web shop (drogisterij.net): web shop prices, plus shipping.
-  { id: 'drogisterijnet_nl', name: 'Drogisterij.net' },
+  // kind: 'supermarket', 'drugstore' (care, health, household) or 'webshop'
+  // (web shop prices, plus shipping); the shop picker selects a kind at once.
+  { id: 'jm_nl', name: 'Jumbo', kind: 'supermarket' },
+  { id: 'lidl_nl', name: 'Lidl', kind: 'supermarket' },
+  { id: 'aldi_nl', name: 'Aldi', kind: 'supermarket' },
+  { id: 'dekamarkt_nl', name: 'DekaMarkt', kind: 'supermarket' },
+  { id: 'hoogvliet_nl', name: 'Hoogvliet', kind: 'supermarket' },
+  { id: 'dirk_nl', name: 'Dirk', kind: 'supermarket' },
+  { id: 'spar_nl', name: 'SPAR', kind: 'supermarket' },
+  { id: 'vomar_nl', name: 'Vomar', kind: 'supermarket' },
+  { id: 'poiesz_nl', name: 'Poiesz', kind: 'supermarket' },
+  // Amazing Oriental: Asian supermarket web shop.
+  { id: 'oriental_nl', name: 'Amazing Oriental', kind: 'webshop' },
+  { id: 'da_nl', name: 'DA', kind: 'drugstore' },
+  // drogisterij.net: a drugstore, but a web shop.
+  { id: 'drogisterijnet_nl', name: 'Drogisterij.net', kind: 'drugstore', webshop: true },
 ]
+
+/** Shop ids of one kind ('supermarket', 'drugstore', 'webshop'). */
+export const shopsOfKind = (kind) =>
+  supermarkets.filter((store) => store.kind === kind || (kind === 'webshop' && store.webshop)).map((store) => store.id)
 
 export const supermarketMap = Object.fromEntries(
   supermarkets.map((store) => [store.id, store.name]),

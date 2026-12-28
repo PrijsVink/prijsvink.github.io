@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { formatChecked, formatDistance, formatFuelPrice, stationMapsLink, stationsQuery } from './fuel.js'
+import { formatChecked, formatDay, formatDistance, formatFuelPrice, stationMapsLink, stationsQuery } from './fuel.js'
 
 test('fuel prices keep three decimals', () => {
   assert.equal(formatFuelPrice(2.039), '€ 2,039')
@@ -28,4 +28,10 @@ test('maps link and checked time', () => {
   assert.match(formatChecked(new Date('2026-12-28T14:05:00').toISOString(), now), /^14:05$/)
   assert.match(formatChecked(new Date('2026-12-27T09:30:00').toISOString(), now), /^27-12 09:30$/)
   assert.equal(formatChecked('nonsense', now), '')
+})
+
+test('formatDay shows the CBS day short', () => {
+  assert.match(formatDay('2026-12-21', 'nl'), /^21 dec/)
+  assert.match(formatDay('2026-12-21', 'en'), /^21 Dec/)
+  assert.equal(formatDay('soon'), 'soon')
 })
