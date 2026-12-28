@@ -1,0 +1,52 @@
+// Fuel prices page (/tanken/): labels, formatting and the API query.
+// Fuel codes match the API (api/src/fuel.rs) and the scraper (base.FUEL_CODES).
+
+export const FUELS = [
+  { code: 'euro95', nl: 'Euro95 (E10)', en: 'Euro95 (E10)' },
+  { code: 'diesel', nl: 'Diesel', en: 'Diesel' },
+  { code: 'superplus98', nl: 'Superplus 98 (E5)', en: 'Superplus 98 (E5)' },
+  { code: 'lpg', nl: 'LPG', en: 'LPG' },
+  { code: 'hvo100', nl: 'HVO100', en: 'HVO100' },
+]
+
+export const FUEL_CHAINS = { tinq_nl: 'TinQ', tango_nl: 'Tango' }
+
+export const RADII = [5, 10, 25, 50]
+
+/** Pump prices have three decimals: 2.039 -> "€ 2,039". */
+export const formatFuelPrice = (value) => `€ ${Number(value).toFixed(3).replace('.', ',')}`
+
+/** 12.34 km -> "12,3 km"; under 1 km in metres. */
+export function formatDistance(km) {
+  if (km == null) return ''
+  if (km < 1) return `${Math.round(km * 1000 / 50) * 50} m`
+  return `${km.toFixed(1).replace('.', ',')} km`
+}
+
+/**
+ * Query string for GET /fuel/stations. The position is rounded to two
+ * decimals (about 1 km): enough to find stations, less precise than the
+ * visitor's address.
+ */
+export function stationsQuery({ fuel, place, radius, limit = 30 }) {
+  const params = new URLSearchParams({ fuel, limit: String(limit) })
+  if (place) {
+    params.set('lat', place.lat.toFixed(2))
+    params.set('lon', place.lon.toFixed(2))
+    params.set('radius_km', String(radius))
+  }
+  return params.toString()
+}
+
+/** Google Maps directions to a station. */
+export const stationMapsLink = (station) =>
+  `https://www.google.com/maps/dir/?api=1&destination=${station.lat},${station.lon}`
+
+/** "2026-12-28T13:58:06+00:00" -> local "14:58" today, else "28-12 14:58". */
+export function formatChecked(iso, now = new Date()) {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const time = date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' })
+  const sameDay = date.toDateString() === now.toDateString()
+  return sameDay ? time : `${date.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit' })} ${time}`
+}

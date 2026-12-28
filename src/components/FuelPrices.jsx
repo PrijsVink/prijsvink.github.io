@@ -1,0 +1,222 @@
+import { useEffect, useState } from 'react'
+import styles from './FuelPrices.module.css'
+import { API_BASE } from '../supermarkets'
+import { geocode } from '../lib/route'
+import { useLang } from '../lib/i18n'
+import LanguageSwitch from './LanguageSwitch'
+import SiteMenu from './SiteMenu'
+import {
+  FUELS, FUEL_CHAINS, RADII, formatChecked, formatDistance, formatFuelPrice, stationMapsLink, stationsQuery,
+} from '../lib/fuel'
+
+const TEXT = {
+  nl: {
+    title: 'Tankprijzen',
+    lead: 'Pompprijzen per tankstation, goedkoopste eerst. Alleen TinQ en Tango zetten hun prijzen per station online; die tonen we. Andere merken (Shell, BP, Esso …) doen dat niet.',
+    fuel: 'Brandstof',
+    place: 'Adres, postcode of plaats',
+    placeHint: 'Leeg = heel Nederland',
+    radius: 'Straal',
+    search: 'Zoeken',
+    myLocation: 'Gebruik mijn locatie',
+    locating: 'Locatie zoeken…',
+    noLocation: 'Je locatie is niet beschikbaar. Typ een adres of postcode.',
+    notFound: 'Adres niet gevonden. Probeer je postcode of plaats.',
+    loading: 'Prijzen laden…',
+    error: 'De prijzen konden niet worden geladen. Probeer het later opnieuw.',
+    none: 'Geen TinQ- of Tango-station met deze brandstof in de buurt. Kies een grotere straal.',
+    near: (label) => `Bij ${label}`,
+    cheapestNl: 'Goedkoopste stations in Nederland',
+    myPosition: 'je locatie',
+    average: (n, price) => `Gemiddeld bij ${n} stations: ${price}`,
+    advised: 'adviesprijs',
+    checked: (time) => `gecontroleerd ${time}`,
+    route: 'Route',
+    pumpNote: 'Alleen de prijs aan de pomp geldt. Prijzen kunnen in de loop van de dag veranderen.',
+    privacy: 'Je adres zoeken we op bij PDOK (Kadaster). Naar de PrijsVink-API gaat alleen een afgeronde positie (ongeveer 1 km); die bewaren we niet.',
+  },
+  en: {
+    title: 'Fuel prices',
+    lead: 'Pump prices per station, cheapest first. Only TinQ and Tango publish their prices per station online; those are shown here. Other brands (Shell, BP, Esso …) do not.',
+    fuel: 'Fuel',
+    place: 'Address, postcode or town',
+    placeHint: 'Empty = whole country',
+    radius: 'Radius',
+    search: 'Search',
+    myLocation: 'Use my location',
+    locating: 'Finding your location…',
+    noLocation: 'Your location is not available. Type an address or postcode.',
+    notFound: 'Address not found. Try your postcode or town.',
+    loading: 'Loading prices…',
+    error: 'The prices could not be loaded. Please try again later.',
+    none: 'No TinQ or Tango station with this fuel nearby. Choose a larger radius.',
+    near: (label) => `Near ${label}`,
+    cheapestNl: 'Cheapest stations in the Netherlands',
+    myPosition: 'your location',
+    average: (n, price) => `Average at ${n} stations: ${price}`,
+    advised: 'advised price',
+    checked: (time) => `checked ${time}`,
+    route: 'Directions',
+    pumpNote: 'Only the price at the pump counts. Prices can change during the day.',
+    privacy: 'We look up your address at PDOK (the Dutch land registry). The PrijsVink API only gets a rounded position (about 1 km), which we do not store.',
+  },
+}
+
+export default function FuelPrices() {
+  const [lang] = useLang()
+  const t = TEXT[lang]
+  const [fuel, setFuel] = useState('euro95')
+  const [address, setAddress] = useState('')
+  const [radius, setRadius] = useState(10)
+  const [place, setPlace] = useState(null) // { label, lat, lon } or null (whole country)
+  // The answer for one query; the list is loading while it is for another query.
+  const [result, setResult] = useState({ query: null, data: null, error: false })
+  const [summary, setSummary] = useState(null)
+  const [status, setStatus] = useState('') // '', 'loading' (address), 'locating', or a TEXT key for an error
+  const query = stationsQuery({ fuel, place, radius })
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`${API_BASE}/fuel/summary`, { signal: controller.signal })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((body) => setSummary(body?.data ?? null))
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch(`${API_BASE}/fuel/stations?${query}`, { signal: controller.signal })
+      .then((r) => {
+        if (!r.ok) throw new Error(`HTTP ${r.status}`)
+        return r.json()
+      })
+      .then((body) => setResult({ query, data: body.data ?? [], error: false }))
+      .catch((e) => {
+        if (e.name !== 'AbortError') setResult({ query, data: null, error: true })
+      })
+    return () => controller.abort()
+  }, [query])
+
+  async function search(event) {
+    event.preventDefault()
+    const query = address.trim()
+    if (!query) {
+      setPlace(null)
+      return
+    }
+    setStatus('loading')
+    try {
+      const found = await geocode(query)
+      if (found) {
+        setPlace(found)
+        setStatus('')
+      } else setStatus('notFound')
+    } catch {
+      setStatus('error')
+    }
+  }
+
+  function useMyLocation() {
+    if (!navigator.geolocation) {
+      setStatus('noLocation')
+      return
+    }
+    setStatus('locating')
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setPlace({ label: t.myPosition, lat: pos.coords.latitude, lon: pos.coords.longitude })
+        setStatus('')
+      },
+      () => setStatus('noLocation'),
+      { maximumAge: 300000, timeout: 10000 },
+    )
+  }
+
+  const fuelSummary = summary?.find((s) => s.fuel === fuel)
+  const loading = status === 'loading' || result.query !== query
+  const stations = result.query === query ? result.data : null
+  const errorKey = status && status !== 'loading' && status !== 'locating' ? status : result.query === query && result.error ? 'error' : ''
+  const message = errorKey ? t[errorKey] : ''
+
+  return (
+    <div className={styles.page}>
+      <header>
+        <div className={styles.topBar}>
+          <SiteMenu />
+          <LanguageSwitch />
+        </div>
+        <h1>{t.title} <span className={styles.beta}>beta</span></h1>
+        <p className={styles.lead}>{t.lead}</p>
+      </header>
+
+      <form className={styles.form} onSubmit={search}>
+        <label className={styles.field}>
+          <span>{t.fuel}</span>
+          <select value={fuel} onChange={(e) => setFuel(e.target.value)}>
+            {FUELS.map((f) => <option key={f.code} value={f.code}>{f[lang]}</option>)}
+          </select>
+        </label>
+        <label className={`${styles.field} ${styles.grow}`}>
+          <span>{t.place}</span>
+          <input
+            type="search"
+            value={address}
+            placeholder={t.placeHint}
+            autoComplete="postal-code"
+            onChange={(e) => setAddress(e.target.value)}
+          />
+        </label>
+        <label className={styles.field}>
+          <span>{t.radius}</span>
+          <select value={radius} onChange={(e) => setRadius(Number(e.target.value))}>
+            {RADII.map((r) => <option key={r} value={r}>{r} km</option>)}
+          </select>
+        </label>
+        <div className={styles.actions}>
+          <button type="submit">{t.search}</button>
+          <button type="button" className={styles.secondary} onClick={useMyLocation}>
+            {status === 'locating' ? t.locating : t.myLocation}
+          </button>
+        </div>
+      </form>
+      <p className={styles.small}>{t.privacy}</p>
+
+      <h2 className={styles.heading}>{place ? t.near(place.label) : t.cheapestNl}</h2>
+      {fuelSummary && (
+        <p className={styles.small}>{t.average(fuelSummary.stations, formatFuelPrice(fuelSummary.average))}</p>
+      )}
+      {message && <p className={styles.error} role="alert">{message}</p>}
+      {loading && <p className={styles.small} aria-live="polite">{t.loading}</p>}
+      {stations && stations.length === 0 && <p>{t.none}</p>}
+
+      {stations && stations.length > 0 && (
+        <ol className={styles.list}>
+          {stations.map((s) => (
+            <li key={`${s.retailer}-${s.url}`} className={styles.station}>
+              <div className={styles.info}>
+                <span className={`${styles.chain} ${styles[s.retailer] ?? ''}`}>{FUEL_CHAINS[s.retailer] ?? s.retailer}</span>
+                <a className={styles.name} href={s.url} target="_blank" rel="noopener noreferrer">{s.name}</a>
+                <span className={styles.address}>
+                  {[s.street, [s.postcode, s.city].filter(Boolean).join(' ')].filter(Boolean).join(', ')}
+                  {s.distance_km != null && ` · ${formatDistance(s.distance_km)}`}
+                </span>
+                <span className={styles.checked}>{t.checked(formatChecked(s.checked_at))}</span>
+              </div>
+              <div className={styles.priceBox}>
+                <span className={styles.price}>{formatFuelPrice(s.price)}</span>
+                {s.advised_price > s.price && (
+                  <span className={styles.advised}>{t.advised} <s>{formatFuelPrice(s.advised_price)}</s></span>
+                )}
+                {s.lat != null && (
+                  <a className={styles.route} href={stationMapsLink(s)} target="_blank" rel="noopener noreferrer">{t.route} →</a>
+                )}
+              </div>
+            </li>
+          ))}
+        </ol>
+      )}
+      <p className={styles.small}>{t.pumpNote}</p>
+    </div>
+  )
+}

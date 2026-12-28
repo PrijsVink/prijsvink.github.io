@@ -10,6 +10,7 @@ const LINKS = [
   { href: '/', icon: '🔍', nl: 'Prijzen vergelijken', en: 'Compare prices' },
   { href: '/bon/', icon: '🧾', nl: 'Check je kassabon', en: 'Check your receipt' },
   { href: '/route/', icon: '🗺️', nl: 'Boodschappenroute', en: 'Shopping route', beta: true },
+  { href: '/tanken/', icon: '⛽', nl: 'Tankprijzen', en: 'Fuel prices', beta: true },
   { href: '/raad/', icon: '🎯', nl: 'Raad de prijs', en: 'Guess the price' },
   { href: '/blog/', icon: '📰', nl: 'Blog', en: 'Blog' },
   { href: '/account/', icon: '👤', nl: 'Account', en: 'Account', accounts: true },

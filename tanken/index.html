@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="nl" data-title-nl="Tankprijzen | Goedkoop tanken bij TinQ en Tango – PrijsVink" data-title-en="Fuel prices | Cheap fuel at TinQ and Tango – PrijsVink">
+  <head>
+    <meta charset="UTF-8" />
+    <script>
+      // Language before the page draws, so the browser does not offer to
+      // translate an English page from Dutch. Same rule as src/lib/i18n.js.
+      try {
+        var lang = localStorage.getItem('prijsvink.lang.v1')
+        if (lang !== 'nl' && lang !== 'en') {
+          var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
+          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl' : 'en'
+        }
+        var root = document.documentElement
+        root.lang = lang
+        document.title = root.getAttribute('data-title-' + lang) || document.title
+      } catch (e) {}
+    </script>
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tankprijzen | Goedkoop tanken bij TinQ en Tango – PrijsVink</title>
+    <meta name="description" content="Actuele pompprijzen van TinQ- en Tango-tankstations bij jou in de buurt, goedkoopste eerst." />
+    <meta name="robots" content="index, follow" />
+    <link rel="canonical" href="https://www.prijsvink.xyz/tanken/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Prijsvink" />
+    <meta property="og:url" content="https://www.prijsvink.xyz/tanken/" />
+    <meta property="og:title" content="Tankprijzen – PrijsVink" />
+    <meta property="og:description" content="Waar tank je het goedkoopst? Pompprijzen per tankstation." />
+    <meta property="og:image" content="https://www.prijsvink.xyz/PrijsVink-og-logo.png" />
+    <meta property="og:locale" content="nl_NL" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/tanken-main.jsx"></script>
+  </body>
+</html>
