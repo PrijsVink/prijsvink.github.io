@@ -5,7 +5,10 @@ import logos from './ProductSearch.module.css'
 import { supermarketMap } from '../supermarkets'
 import { formatEuro, parseReceipt, rankCandidates } from '../lib/receipt'
 import { BATCH_SIZE, matchNames, readReceipt } from '../lib/receiptOcr'
-import { MODES, TIME_VALUE, extractAddress, geocode, mapsLink, nearestBranches, parseShoppingList, routePlans } from '../lib/route'
+import {
+  MODES, ROUTE_LIMITS, TIME_VALUE, extractAddress, geocode, mapsLink, nearestBranches, parseShoppingList, routePlans,
+  searchRadius,
+} from '../lib/route'
 import { useLang } from '../lib/i18n'
 import LanguageSwitch from './LanguageSwitch'
 import SiteMenu from './SiteMenu'
@@ -13,6 +16,7 @@ import SiteMenu from './SiteMenu'
 const LIST_KEY = 'prijsvink.route.list.v1'
 const ADDRESS_KEY = 'prijsvink.route.address.v1'
 const MODE_KEY = 'prijsvink.route.mode.v1'
+const LIMIT_KEY = 'prijsvink.route.maxkm.v1' // 0 = automatic
 
 const shopName = (id) => supermarketMap[id] ?? id
 const km = (value) => `${value.toFixed(1).replace('.', ',')} km`
@@ -57,6 +61,9 @@ const TEXT = {
     addressPlaceholder: 'Bijvoorbeeld 3068 JK 25 of Coolsingel 40, Rotterdam',
     addressFromReceipt: 'Adres van de winkel op de bon ingevuld. Pas het aan naar je eigen adres als je wilt.',
     modeLabel: 'Hoe ga je?',
+    limitLabel: 'Langste route (heen en terug)',
+    limitAuto: (dist) => `Automatisch (winkels tot ${dist})`,
+    limitShort: (dist) => `max. ${dist}`,
     modes: { walk: 'Lopen', bike: 'Fiets', car: 'Auto' },
     next: 'Controleren',
     findingAddress: 'Adres zoeken…',
@@ -76,7 +83,7 @@ const TEXT = {
     openMaps: 'Route openen in Google Maps',
     mapsNote: 'Google Maps krijgt dan je adres en de winkels.',
     missing: (names) => `Niet gevonden in deze winkels: ${names}`,
-    noneNear: (dist) => `Geen winkel binnen ${dist} met deze producten. Kies fiets of auto, of controleer de productnamen.`,
+    noneNear: (dist) => `Geen winkel binnen ${dist} met deze producten. Kies fiets of auto, een langere route, of controleer de productnamen.`,
     noItems: 'Typ minstens één product.',
     noAddress: 'Typ een adres of postcode.',
     addressNotFound: 'Adres niet gevonden. Probeer straat + huisnummer + plaats, of je postcode.',
@@ -102,6 +109,9 @@ const TEXT = {
     addressPlaceholder: 'For example 3068 JK 25 or Coolsingel 40, Rotterdam',
     addressFromReceipt: 'Filled in the shop address from the receipt. Change it to your own address if you like.',
     modeLabel: 'How do you travel?',
+    limitLabel: 'Longest route (there and back)',
+    limitAuto: (dist) => `Automatic (shops up to ${dist})`,
+    limitShort: (dist) => `max. ${dist}`,
     modes: { walk: 'Walk', bike: 'Bike', car: 'Car' },
     next: 'Check',
     findingAddress: 'Looking up address…',
@@ -121,7 +131,7 @@ const TEXT = {
     openMaps: 'Open route in Google Maps',
     mapsNote: 'Google Maps then gets your address and the shops.',
     missing: (names) => `Not found in these shops: ${names}`,
-    noneNear: (dist) => `No shop within ${dist} has these products. Choose bike or car, or check the product names.`,
+    noneNear: (dist) => `No shop within ${dist} has these products. Choose bike or car, a longer route, or check the product names.`,
     noItems: 'Type at least one product.',
     noAddress: 'Type an address or postcode.',
     addressNotFound: 'Address not found. Try street + number + town, or your postcode.',
@@ -141,6 +151,10 @@ export default function RoutePlanner() {
   const [list, setList] = useState(() => load(LIST_KEY, ''))
   const [address, setAddress] = useState(() => load(ADDRESS_KEY, ''))
   const [mode, setMode] = useState(() => (MODES[load(MODE_KEY, 'bike')] ? load(MODE_KEY, 'bike') : 'bike'))
+  const [maxRouteKm, setMaxRouteKm] = useState(() => {
+    const saved = Number(load(LIMIT_KEY, 0))
+    return ROUTE_LIMITS.includes(saved) ? saved : 0
+  })
   const [fromReceipt, setFromReceipt] = useState(false)
   // 'input' -> 'confirm' ({ items, place }) -> 'result' ({ rows, near, place })
   const [step, setStep] = useState('input')
@@ -167,6 +181,10 @@ export default function RoutePlanner() {
   const setModeSaved = (value) => {
     setMode(value)
     save(MODE_KEY, value)
+  }
+  const setMaxRouteKmSaved = (value) => {
+    setMaxRouteKm(value)
+    save(LIMIT_KEY, value)
   }
 
   const onFile = async (event) => {
@@ -235,8 +253,8 @@ export default function RoutePlanner() {
         })
       }
       const { branches } = await branchesReady
-      const near = nearestBranches(branches, place, MODES[mode].maxKm)
-      setResult({ rows, near, place, mode, items })
+      const near = nearestBranches(branches, place, searchRadius(mode, maxRouteKm))
+      setResult({ rows, near, place, mode, maxRouteKm, items })
       setChoice(null)
       setStep('result')
     } catch (e) {
@@ -275,7 +293,7 @@ export default function RoutePlanner() {
             <dt>{t.confirmAddress}</dt>
             <dd>{pending.place.label}</dd>
             <dt>{t.confirmMode}</dt>
-            <dd>{t.modes[mode]}</dd>
+            <dd>{t.modes[mode]}{maxRouteKm ? ` · ${t.limitShort(`${maxRouteKm} km`)}` : ''}</dd>
             <dt>{t.confirmProducts(pending.items.length)}</dt>
             <dd>
               <ul className={own.items}>
@@ -297,16 +315,19 @@ export default function RoutePlanner() {
   }
 
   if (step === 'result' && result) {
-    const { plans, best } = routePlans(result.rows, result.near, result.place, result.mode)
+    const { plans, best } = routePlans(result.rows, result.near, result.place, result.mode, result.maxRouteKm)
     const shown = plans.find((p) => p.shops === choice) ?? best
     return (
       <div className={styles.page}>
         {header}
         <section className={own.result} aria-labelledby="result-title">
           <h2 id="result-title">{t.resultTitle}</h2>
-          <p className={styles.muted}>{result.place.label} · {t.modes[result.mode]}</p>
+          <p className={styles.muted}>
+            {result.place.label} · {t.modes[result.mode]}
+            {result.maxRouteKm ? ` · ${t.limitShort(`${result.maxRouteKm} km`)}` : ''}
+          </p>
           {!shown ? (
-            <p className={styles.warn}>{t.noneNear(km(MODES[result.mode].maxKm))}</p>
+            <p className={styles.warn}>{t.noneNear(km(searchRadius(result.mode, result.maxRouteKm)))}</p>
           ) : (
             <>
               <div className={styles.planChoice} role="group">
@@ -420,6 +441,17 @@ export default function RoutePlanner() {
             </label>
           ))}
         </fieldset>
+
+        <label className={own.limit}>
+          <span>{t.limitLabel}</span>
+          <select value={maxRouteKm} onChange={(e) => setMaxRouteKmSaved(Number(e.target.value))}>
+            {ROUTE_LIMITS.map((value) => (
+              <option key={value} value={value}>
+                {value ? `${value} km` : t.limitAuto(km(MODES[mode].maxKm))}
+              </option>
+            ))}
+          </select>
+        </label>
 
         <div className={styles.inputButtons}>
           <button type="submit" className={styles.primary} disabled={busy}>{t.next}</button>

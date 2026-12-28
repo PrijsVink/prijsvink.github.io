@@ -1,7 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  bestPerShop, bestTour, distanceKm, extractAddress, mapsLink, nearestBranches, parseShoppingList, routePlans,
+  MODES, bestPerShop, bestTour, distanceKm, extractAddress, mapsLink, nearestBranches, parseShoppingList, routePlans,
+  searchRadius,
 } from './route.js'
 
 test('address from receipt text, street on the line above or the same line', () => {
@@ -73,6 +74,27 @@ test('route plans: a second shop is worth it only when it saves more than the tr
   const far = { ...near, jm_nl: [{ shop: 'jm_nl', lat: 52.02, lon: 4.02, address: 'far' }] }
   const rows2 = [rows[0], { ...rows[1], candidates: [cand('lidl_nl', 'kaas', 4.3), cand('jm_nl', 'kaas', 4.0)] }]
   assert.equal(routePlans(rows2, far, home, 'walk').best.shops, 1)
+})
+
+test('route limit: search radius and plans longer than the limit', () => {
+  assert.equal(searchRadius('bike'), MODES.bike.maxKm)
+  assert.equal(searchRadius('car', 28), 10) // 28 road km = 2 x 10 km x detour 1.4
+  const home = { lat: 52, lon: 4 }
+  const near = {
+    lidl_nl: [{ shop: 'lidl_nl', lat: 52.005, lon: 4, address: 'near' }],
+    jm_nl: [{ shop: 'jm_nl', lat: 52.05, lon: 4.05, address: 'farther' }],
+  }
+  const rows = [
+    { item: { name: 'melk', qty: 1, paid: 0 }, candidates: [cand('lidl_nl', 'melk', 1.0), cand('jm_nl', 'melk', 3.5)] },
+    { item: { name: 'kaas', qty: 1, paid: 0 }, candidates: [cand('lidl_nl', 'kaas', 29.0), cand('jm_nl', 'kaas', 4.0)] },
+  ]
+  const free = routePlans(rows, near, home, 'car')
+  assert.equal(free.best.shops, 2)
+  assert.ok(free.best.km > 5)
+  // With a 5 km limit the two-shop trip is too long: Lidl only.
+  const limited = routePlans(rows, near, home, 'car', 5)
+  assert.deepEqual(limited.plans.map((p) => p.shops), [1])
+  assert.ok(limited.plans.every((p) => p.km <= 5))
 })
 
 test('route plans: products no near shop sells count as missing, shops without branches are skipped', () => {

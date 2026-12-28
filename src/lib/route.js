@@ -87,6 +87,19 @@ export function parseShoppingList(text) {
   return items
 }
 
+/** Choices for the longest trip (home, shops, home) in road km; 0 = automatic (MODES[mode].maxKm). */
+export const ROUTE_LIMITS = [0, 3, 5, 10, 15, 20, 30, 50]
+
+/**
+ * How far from home to look for branches. Automatic: the mode's maxKm.
+ * With a route limit: a branch is only useful if home -> branch -> home
+ * fits, so half the limit, in straight-line km (road km / detour).
+ */
+export function searchRadius(mode, maxRouteKm = 0) {
+  if (!maxRouteKm) return MODES[mode].maxKm
+  return maxRouteKm / (2 * MODES[mode].detour)
+}
+
 /** Great-circle distance in km between { lat, lon } points. */
 export function distanceKm(a, b) {
   const rad = Math.PI / 180
@@ -171,11 +184,13 @@ function shopSets(shops, max) {
  * near: nearestBranches(...); home: { lat, lon }. A product a plan's shops do not have counts
  * at its highest price seen, so plans that miss products lose.
  *
+ * maxRouteKm (optional): leave out plans whose trip is longer (road km).
+ *
  * Returns { plans: [{ shops, stores: [{ shop, branch, lines, subtotal }],
  *   missing: [item], products, km, minutes, travel, total }], best } or
  * { plans: [], best: null } when no shop near has any product.
  */
-export function routePlans(rows, near, home, mode) {
+export function routePlans(rows, near, home, mode, maxRouteKm = 0) {
   const entries = rows
     .filter((row) => row.candidates)
     .map((row) => ({ item: row.item, options: bestPerShop(row) }))
@@ -208,6 +223,7 @@ export function routePlans(rows, near, home, mode) {
     // A shop in the set that sells nothing cheaper is left out of the trip.
     if (used.length !== set.length) continue
     const tour = bestTour(home, used.map((s) => near[s]), mode)
+    if (maxRouteKm && tour.km > maxRouteKm) continue
     const { minutes, cost: travel } = travelCost(tour.km, used.length, mode)
     const score = products + penalty + travel
     const k = used.length
