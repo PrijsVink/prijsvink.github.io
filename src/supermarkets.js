@@ -16,6 +16,8 @@ export const supermarkets = [
   { id: 'oriental_nl', name: 'Amazing Oriental' },
   // Drugstore (drogisterij): care, health and household products.
   { id: 'da_nl', name: 'DA' },
+  // Web shop (drogisterij.net): web shop prices, plus shipping.
+  { id: 'drogisterijnet_nl', name: 'Drogisterij.net' },
 ]
 
 export const supermarketMap = Object.fromEntries(
