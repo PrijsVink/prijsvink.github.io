@@ -13,6 +13,7 @@ const LINKS = [
   { href: '/tanken/', icon: '⛽', nl: 'Tankprijzen', en: 'Fuel prices', beta: true },
   { href: '/raad/', icon: '🎯', nl: 'Raad de prijs', en: 'Guess the price' },
   { href: '/blog/', icon: '📰', nl: 'Blog', en: 'Blog' },
+  { href: '/feedback/', icon: '💬', nl: 'Feedback', en: 'Feedback' },
   { href: '/account/', icon: '👤', nl: 'Account', en: 'Account', accounts: true },
 ]
 

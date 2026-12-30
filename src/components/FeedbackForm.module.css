@@ -1,0 +1,115 @@
+.page {
+  width: min(640px, 100%);
+  margin: 0 auto;
+  padding: 24px 20px 64px;
+  box-sizing: border-box;
+  text-align: left;
+}
+
+.topBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.page h1 {
+  margin: 16px 0 8px;
+  font-size: 36px;
+}
+
+.lead {
+  font-size: 17px;
+}
+
+.form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 20px 0;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.field input,
+.field textarea {
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg, #fff);
+  color: var(--text-h);
+}
+
+.field textarea {
+  resize: vertical;
+  min-height: 120px;
+}
+
+.count {
+  align-self: flex-end;
+  font-size: 12px;
+  color: var(--text);
+}
+
+.captcha {
+  min-height: 65px; /* Turnstile widget height: no jump when it appears */
+}
+
+.primary,
+.secondary {
+  font: inherit;
+  font-size: 16px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--accent);
+  cursor: pointer;
+}
+
+.primary {
+  align-self: flex-start;
+  background: var(--accent);
+  color: #fff;
+}
+
+.primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+.thanks {
+  margin: 20px 0;
+}
+
+.actions {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.link {
+  color: var(--accent);
+}
+
+.error {
+  color: #c62828;
+  margin: 0;
+}
+
+.muted {
+  font-size: 14px;
+  color: var(--text);
+}

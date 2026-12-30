@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react'
 
 // https://vite.dev/config/
 // Pages: the search (/), the receipt check (/bon/) and the price game (/raad/)
-// the shopping route (/route/, beta), fuel prices (/tanken/, beta), the account page (/account/)
+// the shopping route (/route/, beta), fuel prices (/tanken/, beta), feedback (/feedback/), the account page (/account/)
 // and the blog editor (/write/).
 export default defineConfig({
   plugins: [react()],
@@ -17,6 +17,7 @@ export default defineConfig({
         raad: resolve(import.meta.dirname, 'raad/index.html'),
         route: resolve(import.meta.dirname, 'route/index.html'),
         tanken: resolve(import.meta.dirname, 'tanken/index.html'),
+        feedback: resolve(import.meta.dirname, 'feedback/index.html'),
         account: resolve(import.meta.dirname, 'account/index.html'),
         write: resolve(import.meta.dirname, 'write/index.html'),
       },
