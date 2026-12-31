@@ -237,7 +237,9 @@ export default function ProductSearch({ children }) {
   const [searchTerm, setSearchTerm] = useState(initialQuery)
   const [activeSearch, setActiveSearch] = useState(() => {
     const term = initialQuery()
-    return term ? { term, retailers: supermarkets.map((store) => store.id).sort() } : null
+    // A shared link (/?q=...) searches the shops this visitor chose, as
+    // the results are filtered to them: else page 1 can come back empty.
+    return term ? { term, retailers: [...loadSelectedShops()].sort() } : null
   })
 
   const [selectedRetailers, setSelectedRetailers] = useState(loadSelectedShops)

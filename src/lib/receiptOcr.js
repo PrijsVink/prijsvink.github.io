@@ -122,7 +122,9 @@ function plainImage(bitmap) {
 // reading with the most products with a price.
 const readingScore = (text) => {
   const { items, ok } = checkReceipt(text)
-  return (ok ? 1000 : 0) + items.filter((item) => item.paid > 0).length
+  // A guessed amount makes the total match by construction: less proof.
+  const proof = ok ? (items.some((item) => item.guessed) ? 500 : 1000) : 0
+  return proof + items.filter((item) => item.paid > 0).length
 }
 const MATCHES_TOTAL = 1000
 

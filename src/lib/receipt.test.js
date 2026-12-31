@@ -435,6 +435,32 @@ test('Jumbo: amounts a line off are matched to their names again by sign and tot
     ['JUMBO GER NOORS ZALM', 2, 4.59],
     ['OVENSCHOTEL PIRI PIR', 1, 4.72],
   ])
+  // KIES&MIX had no amount: it was worked out from the total, so the
+  // line it comes off is marked, and only that one.
+  assert.deepEqual(r.items.map((i) => Boolean(i.guessed)), [false, false, true, false, false, false])
+})
+
+test('Jumbo: a misread digit ends up in the guessed line, which is marked', () => {
+  // 1,89 read as 1,39: the total still matches, because the guessed
+  // amount takes the difference. The guessed line must say so.
+  const r = checkReceipt(JUMBO_OCR.replace('1,89', '1,39'))
+  assert.equal(r.ok, true)
+  const advocaat = r.items.find((i) => i.name.startsWith('JUMBO ADVOCAATSPRITS'))
+  assert.equal(advocaat.paid, 1.42)
+  assert.equal(advocaat.guessed, true)
+})
+
+test('deposit and stamps are in the printed total, not products', () => {
+  const r = checkReceipt('COLA 2,19\nSTATIEGELD 0,15\nMELK 1,19\nKOOPZEGELS 1,00\nTOTAAL 4,53')
+  assert.equal(r.ok, true)
+  assert.equal(r.total, 4.53)
+  assert.equal(r.extra, 1.15)
+  assert.equal(r.sum, 4.53)
+  assert.deepEqual(r.items.map((i) => i.paid), [2.19, 1.19])
+  // Bottle return lowers the total.
+  const back = checkReceipt('COLA 2,19\nSTATIEGELD RETOUR -0,25\nTOTAAL 1,94')
+  assert.equal(back.ok, true)
+  assert.equal(back.extra, -0.25)
 })
 
 test('no realignment when the signs give no reason, even if the total is off', () => {

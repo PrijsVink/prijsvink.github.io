@@ -397,8 +397,10 @@ export function printedTotal(text) {
  * (dynamic programming; each amount moves at most one line, the order
  * stays). A lost minus on a discount line is put back. When exactly one
  * name line is then left without an amount and the rest is consistent,
- * the difference to the printed total is that amount. The result is used
- * only when it adds up to the total; otherwise null.
+ * the difference to the printed total is that amount. That line gets
+ * `guessed: true`: the total then matches by construction, so it proves
+ * nothing about that line (a misread digit elsewhere ends up there).
+ * The result is used only when it adds up to the total; otherwise null.
  */
 function realignBySign(text, totalCents) {
   const lines = []
@@ -487,16 +489,41 @@ function realignBySign(text, totalCents) {
     const line = out[missing[0]]
     if (DISCOUNT_START.test(line) !== rest < 0) return null
     out[missing[0]] = `${out[missing[0]]} ${euros(rest)}`
+    const before = items
     items = parseItems(out.join('\n'))
     sum = items.reduce((t, it) => t + it.paidCents, 0)
+    // The item the amount went to: a new product line, or the product a
+    // discount line comes off.
+    const filled = items.find((it, i) => !before[i] || before[i].name !== it.name || before[i].paidCents !== it.paidCents)
+    if (!filled) return null
+    filled.guessed = true
   }
   return sum === totalCents ? items : null
+}
+
+// Lines that are in the printed total but are not products: deposit
+// (bottle return is negative) and stamps.
+const NON_PRODUCT_PAID = /\b(statiegeld|emballage|koopzegels?|spaarzegels?)\b/i
+
+/** Cents of deposit and stamp lines above the total (in the total, not products). */
+function nonProductCents(text) {
+  let cents = 0
+  for (const raw of receiptLines(text)) {
+    const line = cleanStart(raw)
+    if (END_LINE.test(line) || END_LINE.test(raw.replace(/^[^\p{L}\p{N}]+/u, ''))) break
+    if (!NON_PRODUCT_PAID.test(line)) continue
+    const m = line.match(TRAILING_PRICE)
+    if (m) cents += (m[1] || m[4] || m[5] ? -1 : 1) * toCents(m[2], m[3])
+  }
+  return cents
 }
 
 /**
  * Items of a receipt, checked against its printed total.
  * { items, total, sum, ok }: total and sum in euros, ok true when the
  * items add up to the total, false when not, null without a total.
+ * A line marked `guessed` got its amount from the total (see
+ * realignBySign): `ok` is then true by construction, not proof.
  * Lines marked `check` (quantity x unit price is not the amount) are set
  * to quantity x unit price when exactly one such choice makes the total
  * match; those get `fixed: true`. Other OCR misreads are only reported:
@@ -504,14 +531,19 @@ function realignBySign(text, totalCents) {
  */
 export function checkReceipt(text) {
   const parsed = parseItems(text)
-  const totalCents = printedTotal(text)
+  const printed = printedTotal(text)
+  const extraCents = printed == null ? 0 : nonProductCents(text)
+  // The products are compared with the total minus deposit and stamps.
+  const totalCents = printed == null ? null : printed - extraCents
   const sumOf = (list) => list.reduce((s, it) => s + it.paidCents, 0)
   const done = (list) => {
     const sum = sumOf(list)
     return {
       items: list.map(({ paidCents, unitCents: _unit, ...item }) => ({ ...item, paid: paidCents / 100 })),
-      total: totalCents == null ? null : totalCents / 100,
-      sum: sum / 100,
+      total: printed == null ? null : printed / 100,
+      // Deposit and stamps: in the printed total, not in the items.
+      extra: extraCents / 100,
+      sum: (sum + extraCents) / 100,
       ok: totalCents == null ? null : sum === totalCents,
     }
   }

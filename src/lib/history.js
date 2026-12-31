@@ -88,6 +88,9 @@ export function promoCheck(points, days = 30) {
   if (i === 0) return null
   const start = dayNumber(list[i].day)
   const windowStart = start - days
+  // Fewer days of history than the window: "lowest of the 30 days
+  // before" would rest on a few days only.
+  if (dayNumber(list[0].day) > windowStart) return null
   let lowest = null
   for (let j = 0; j < i; j += 1) {
     const nextDay = dayNumber(list[j + 1].day)

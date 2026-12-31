@@ -88,6 +88,16 @@ test('a promotion is compared with the lowest price of the 30 days before', () =
 
   assert.equal(promoCheck(points), null) // no promotion now
   assert.equal(promoCheck([{ day: '2026-12-20', price: 1, bonus_price: 0.5 }]), null) // nothing before it
+  // First seen 3 days before the promotion: not 30 days of history.
+  assert.equal(promoCheck([
+    { day: '2026-12-17', price: 1.29, bonus_price: null },
+    { day: '2026-12-20', price: 1.29, bonus_price: 0.99 },
+  ]), null)
+  // Exactly 30 days of history is enough.
+  assert.equal(promoCheck([
+    { day: '2026-11-20', price: 1.29, bonus_price: null },
+    { day: '2026-12-20', price: 1.29, bonus_price: 0.99 },
+  ]).real, true)
 })
 
 test('chart model: step path, promotion pieces, ticks and days', () => {
