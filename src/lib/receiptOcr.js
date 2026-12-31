@@ -1,7 +1,7 @@
 // Reading a receipt photo in the browser (tesseract.js) and matching
 // product names with the PrijsVink API. Shared by /bon/ and /route/.
 import { API_BASE } from '../supermarkets'
-import { detectShop, parseReceipt } from './receipt'
+import { checkReceipt, detectShop } from './receipt'
 import { binarize, dewarp, estimateSkew, inkMask, linePitch, paperMask, textBox, toGray } from './receiptImage'
 
 // Most names the API accepts in one request.
@@ -118,11 +118,13 @@ function plainImage(bitmap) {
   return canvas
 }
 
-// The reading with the most products with a price wins.
+// A reading whose prices add up to the printed total wins; then the
+// reading with the most products with a price.
 const readingScore = (text) => {
-  const items = parseReceipt(text)
-  return items.filter((item) => item.paid > 0).length
+  const { items, ok } = checkReceipt(text)
+  return (ok ? 1000 : 0) + items.filter((item) => item.paid > 0).length
 }
+const MATCHES_TOTAL = 1000
 
 // messages: { reading(percent), loading } in the language of the page.
 export async function readReceipt(file, onProgress, messages) {
@@ -140,7 +142,8 @@ export async function readReceipt(file, onProgress, messages) {
     // Single column of text with lines of different sizes fits receipts.
     // The clean and the plain image are both read: neither is better for
     // every photo. When both find almost nothing, try the clean image
-    // without the paper mask, then automatic layout.
+    // without the paper mask, then automatic layout. Those also run when
+    // no reading adds up to the printed total yet.
     const tries = [
       () => [clean, PSM.SINGLE_COLUMN],
       () => [plain, PSM.SINGLE_COLUMN],
@@ -150,7 +153,8 @@ export async function readReceipt(file, onProgress, messages) {
     let best = { text: '', score: -1 }
     const texts = []
     for (const [i, next] of tries.entries()) {
-      if (i >= 2 && best.score >= 3) break
+      if (best.score >= MATCHES_TOTAL) break
+      if (i >= 2 && best.score >= 3 && checkReceipt(best.text).total == null) break
       const [image, mode] = next()
       await worker.setParameters({ tessedit_pageseg_mode: mode, preserve_interword_spaces: '1' })
       const { data } = await worker.recognize(image)

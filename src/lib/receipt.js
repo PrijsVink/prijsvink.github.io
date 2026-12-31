@@ -208,9 +208,17 @@ function discountTarget(items, name) {
 
 /**
  * Parse receipt text into items: { id, name, qty, paid } with paid in euros
- * for the whole line (quantity included, discounts subtracted).
+ * for the whole line (quantity included, discounts subtracted). An item
+ * whose quantity x unit price does not match its amount has `check: true`
+ * (OCR misread one of them).
  */
 export function parseReceipt(text) {
+  return parseItems(text).map(({ paidCents, unitCents: _unit, ...item }) => ({ ...item, paid: paidCents / 100 }))
+}
+
+// parseReceipt with amounts in cents and the unit price (unitCents) of
+// lines that print one.
+function parseItems(text) {
   const items = []
   let nextId = 1
   // A line with a name but no price: weighed products print the amount on
@@ -231,6 +239,8 @@ export function parseReceipt(text) {
   // price is unreadable ("4 GEROOKTE ZALM 4,5 18,20").
   const qtyColumn = rawLines.filter((l) => /^1\s+\p{L}{3,}/u.test(l)).length >= 4
   const letterCoded = rawLines.filter((l) => /\d[.,]\d{2} [AB]$/.test(l)).length >= 2
+  // AH prints a column header "AANTAL OMSCHRIJVING PRIJS BEDRAG".
+  const qtyHeader = rawLines.some((l) => /\baantal\b.*\bomschrijving\b/i.test(l))
   for (const raw of rawLines) {
     let plain = vatCoded ? raw.replace(/(\s-?\d{1,2})(\d{2})([1-3])$/, '$1,$2 $3') : raw
     // Letter VAT codes (Lidl: A, B): a "B" glued to the amount is read as
@@ -310,9 +320,19 @@ export function parseReceipt(text) {
     const inline = name.match(QTY_TIMES_PRICE)
     const sameAsUnit = before && closeAmount(cents, unitCents)
     let weight = {}
+    // The quantity printed in a quantity column ("2 STROOPWAFELS 3,99 7,98").
+    const leadQty = Number(name.match(/^(\d{1,2})\s+(?=\D)/)?.[1] ?? 0)
     if (!inline && before && (sameAsUnit || (ratio >= 1 && Math.abs(ratio - Math.round(ratio)) < 0.01 && Math.round(ratio) <= 30))) {
       qty = sameAsUnit ? 1 : Math.round(ratio)
       name = name.slice(0, before.index).replace(/^\d{1,2}\s*[xX×]?\s+(?=\D)/, '')
+      weight = { unitCents }
+    } else if (!inline && before && (qtyColumn || qtyHeader) && leadQty >= 2) {
+      // "2 STROOPWAFELS 1,94 7,99": the quantity column says 2, so this is
+      // not a weighed product. 2 x 1,94 is not 7,99: OCR misread the unit
+      // price or the amount. Keep the amount and mark the line.
+      qty = leadQty
+      name = name.slice(0, before.index).replace(/^\d{1,2}\s+(?=\D)/, '')
+      weight = { unitCents, check: true }
     } else if (!inline && before && ratio > 0.05 && ratio < 5) {
       // "1 BROCCOLI LOS 2,50 1,34": not a whole number of units, so a
       // weighed product: 2,50 per kg, 0,536 kg.
@@ -334,6 +354,8 @@ export function parseReceipt(text) {
         }
       }
     }
+    // Article numbers before the name (Action: "3222904 philips batterijen").
+    name = name.replace(/^\d{5,8}\s+(?=\p{L})/u, '')
     // OCR leftovers of a unit price after the name: "GEROOKTE ZALM 4,5".
     name = name.replace(/\s+\d{1,3}[.,]\d?$/, '')
     name = name.replace(/[*#|_=]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -341,7 +363,66 @@ export function parseReceipt(text) {
 
     push(name, qty || 1, cents, weight)
   }
-  return items.map(({ paidCents, ...item }) => ({ ...item, paid: paidCents / 100 }))
+  return items
+}
+
+/**
+ * The amount to pay printed on the receipt ("TOTAAL 17,14", "Totaal
+ * 16,80"), in cents, or null when no total line with an amount is found.
+ */
+export function printedTotal(text) {
+  for (const raw of text.split(/\r?\n/)) {
+    const line = fixDigits(raw.replace(/\s+/g, ' ').trim())
+    const start = cleanStart(line)
+    if (!END_LINE.test(start) && !END_LINE.test(line.replace(/^[^\p{L}\p{N}]+/u, ''))) continue
+    const m = line.match(TRAILING_PRICE)
+    if (m && !(m[1] || m[4] || m[5])) return toCents(m[2], m[3])
+  }
+  return null
+}
+
+/**
+ * Items of a receipt, checked against its printed total.
+ * { items, total, sum, ok }: total and sum in euros, ok true when the
+ * items add up to the total, false when not, null without a total.
+ * Lines marked `check` (quantity x unit price is not the amount) are set
+ * to quantity x unit price when exactly one such choice makes the total
+ * match; those get `fixed: true`. Other OCR misreads are only reported:
+ * many digit fixes add up to the same total, so guessing is not safe.
+ */
+export function checkReceipt(text) {
+  const parsed = parseItems(text)
+  const totalCents = printedTotal(text)
+  const sumOf = (list) => list.reduce((s, it) => s + it.paidCents, 0)
+  const done = (list) => {
+    const sum = sumOf(list)
+    return {
+      items: list.map(({ paidCents, unitCents: _unit, ...item }) => ({ ...item, paid: paidCents / 100 })),
+      total: totalCents == null ? null : totalCents / 100,
+      sum: sum / 100,
+      ok: totalCents == null ? null : sum === totalCents,
+    }
+  }
+  if (totalCents == null || sumOf(parsed) === totalCents) return done(parsed)
+  const suspects = parsed.map((it, i) => (it.check && it.unitCents ? i : -1)).filter((i) => i >= 0).slice(0, 12)
+  const matches = []
+  for (let mask = 1; mask < 1 << suspects.length; mask++) {
+    let sum = sumOf(parsed)
+    suspects.forEach((i, bit) => {
+      if (mask & (1 << bit)) sum += parsed[i].qty * parsed[i].unitCents - parsed[i].paidCents
+    })
+    if (sum === totalCents) matches.push(mask)
+  }
+  if (matches.length !== 1) return done(parsed)
+  const fixed = parsed.map((it) => ({ ...it }))
+  suspects.forEach((i, bit) => {
+    if (matches[0] & (1 << bit)) {
+      fixed[i].paidCents = fixed[i].qty * fixed[i].unitCents
+      fixed[i].fixed = true
+      delete fixed[i].check
+    }
+  })
+  return done(fixed)
 }
 
 // Shop names as receipts print them. Header lines are checked first:

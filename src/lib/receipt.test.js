@@ -1,7 +1,7 @@
 // Run: node --test src/lib/*.test.js
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { detectShop, parseReceipt, parseSize, rankCandidates, shopTotals, shoppingPlan, candidateCost, parseDeal } from './receipt.js'
+import { checkReceipt, detectShop, parseReceipt, parseSize, printedTotal, rankCandidates, shopTotals, shoppingPlan, candidateCost, parseDeal } from './receipt.js'
 
 test('parses an AH-style receipt with quantity, bonus and totals', () => {
   const items = parseReceipt(`
@@ -317,4 +317,119 @@ test('a candidate without a comparable size is not plausible when the receipt sh
   const plan = shoppingPlan([{ item, candidates: ranked }])
   assert.equal(plan.stores[0].shop, 'lidl_nl')
   assert.ok(Math.abs(plan.saving - 0.5) < 0.001) // 28%, not 44%
+})
+
+// OCR text of three real receipts (2026-12), product lines and total only.
+const AH_OCR = `Albert Heijn
+AANTAL OMSCHRIJVING PRIJS BEDRAG
+BONUSKAART          «7679
+1       AH BANANEN            1,29
+2       STROOPWAREL 5    1,94 7,99
+2       STROOPWAFE, 5   2,99 6,86
+1       CHAMPIGNONS           1,09
+6       SUBTOTAAL            17,14
+JOUW VOORDEEL O,00
+TOTAAL                 17,14`
+
+const JUMBO_OCR = `JUMBO supermarkten
+OMSCHRIJVING                  BEDRAG IN €
+JUMBO LEMON CH CAKE                  2,19 4
+JUMBO SPIJSBROODJES                   1,89 àá
+JUMBO ADVOCAATSPRITS     '        1.99
+KIES&MIX KOEK           í            2.49
+CHEETOS CHIPITO 125G
+JUMBO GER NOORS ZALM                 9,18
+2 x4,59        -4,59
+ACTIE GEROOKTE ZALM                  6,29
+OVENSCHOTEL PIRI PIR                 1,57
+ACTIE KIP OVENSCHOT.                   }
+Totaal                            16,80`
+
+const ACTION_OCR = `ARTIKELEN
+298851   Jumil
+pedaalemnerzakken         0.86
+49st 251 »
+3003529 Junil     »              0,84
+pedaalenmerzakken
+3O0st 20-251
+3222904 philips batterijen        0,94
+alkaline aaa dst           *
+TOTAAL [3]                2.64`
+
+test('printedTotal reads the amount to pay, not the subtotal or a discount total', () => {
+  assert.equal(printedTotal(AH_OCR), 1714)
+  assert.equal(printedTotal(JUMBO_OCR), 1680)
+  assert.equal(printedTotal(ACTION_OCR), 264)
+  assert.equal(printedTotal('MELK 1,19\nTotaal korting: -0,30\nTOTAAL 0,89'), 89)
+  assert.equal(printedTotal('MELK 1,19'), null)
+})
+
+test('a receipt whose prices add up to the total passes the check', () => {
+  const r = checkReceipt(ACTION_OCR)
+  assert.equal(r.ok, true)
+  assert.equal(r.total, 2.64)
+  assert.deepEqual(r.items.map((i) => i.paid), [0.86, 0.84, 0.94])
+  // Article numbers are not part of the name.
+  assert.equal(r.items[2].name, 'philips batterijen')
+})
+
+test('AH: misread digits are reported, lines where qty x unit price fails are marked', () => {
+  const r = checkReceipt(AH_OCR)
+  assert.equal(r.ok, false)
+  assert.equal(r.total, 17.14)
+  assert.equal(r.sum, 17.23)
+  // Quantity 2 from the quantity column, not a weighed product.
+  assert.deepEqual(r.items.map((i) => [i.qty, i.paid, Boolean(i.check), i.weightKg]), [
+    [1, 1.29, false, undefined],
+    [2, 7.99, true, undefined],
+    [2, 6.86, true, undefined],
+    [1, 1.09, false, undefined],
+  ])
+})
+
+test('AH: one misread amount is fixed from quantity x unit price when the total confirms it', () => {
+  const text = AH_OCR.replace('1,94 7,99', '3,99 7,98').replace('1,09', '1,89')
+  const r = checkReceipt(text)
+  assert.equal(r.ok, true)
+  assert.deepEqual(r.items.map((i) => [i.paid, Boolean(i.fixed), Boolean(i.check)]), [
+    [1.29, false, false],
+    [7.98, false, false],
+    [5.98, true, false],
+    [1.89, false, false],
+  ])
+})
+
+test('a marked line is fixed only when exactly one choice adds up to the total', () => {
+  // 2 x 1,50 is not 3,10 and 2 x 2,00 is not 4,50: both lines are marked.
+  const text = `AANTAL OMSCHRIJVING PRIJS BEDRAG
+1 MELK 1,00
+2 KAAS 1,50 3,10
+2 BROOD 2,00 4,50
+1 EIEREN 1,00
+TOTAAL 9,50`
+  const one = checkReceipt(text)
+  assert.equal(one.ok, true)
+  assert.deepEqual(one.items.map((i) => [i.paid, Boolean(i.fixed), Boolean(i.check)]), [
+    [1, false, false],
+    [3, true, false],
+    [4.5, false, true],
+    [1, false, false],
+  ])
+  // Both lines 0,10 too high: KAAS or BROOD could be the misread one.
+  const two = checkReceipt(text.replace('2,00 4,50', '2,00 4,10').replace('9,50', '9,10'))
+  assert.equal(two.ok, false)
+  assert.ok(two.items.every((i) => !i.fixed))
+})
+
+test('Jumbo: amounts on the wrong lines do not add up, so the check fails', () => {
+  const r = checkReceipt(JUMBO_OCR)
+  assert.equal(r.total, 16.8)
+  assert.equal(r.ok, false)
+})
+
+test('a receipt without a total line has no check', () => {
+  const r = checkReceipt('MELK 1,19\nBROOD 2,49')
+  assert.equal(r.ok, null)
+  assert.equal(r.total, null)
+  assert.equal(r.sum, 3.68)
 })

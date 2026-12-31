@@ -5,7 +5,7 @@ import { supermarketMap, supermarkets } from '../supermarkets'
 import {
   detectShop,
   formatEuro,
-  parseReceipt,
+  checkReceipt,
   rankCandidates,
   shopTotals,
   shoppingPlan,
@@ -52,6 +52,9 @@ const TEXT = {
     loadingOcr: 'Tekstherkenning laden…',
     products: (n) => `${n} ${n === 1 ? 'product' : 'producten'}`,
     noItems: () => 'Geen producten met een prijs gevonden. Controleer de tekst of voeg producten zelf toe.',
+    totalMismatch: (sum, total) => `De prijzen tellen op tot ${sum}, maar de bon zegt ${total}. De tekstherkenning heeft waarschijnlijk een cijfer verkeerd gelezen: controleer de prijzen met de bon.`,
+    checkPrice: 'Aantal x stukprijs klopt niet met dit bedrag: controleer de prijs.',
+    fixedPrice: 'Berekend als aantal x stukprijs, omdat dat met het totaal van de bon klopt.',
     photoFailed: (message) => `De foto kon niet gelezen worden (${message}). Probeer een scherpere foto, of plak de tekst.`,
     compareFailed: (status, message) =>
       `${status === 429 ? 'Even te veel verzoeken' : status ? `Zoeken mislukt (${status})` : message}. Probeer het zo nog eens; gevonden prijzen blijven staan.`,
@@ -114,6 +117,9 @@ const TEXT = {
     loadingOcr: 'Loading text recognition…',
     products: (n) => `${n} ${n === 1 ? 'product' : 'products'}`,
     noItems: () => 'No products with a price found. Check the text or add products yourself.',
+    totalMismatch: (sum, total) => `The prices add up to ${sum}, but the receipt says ${total}. The text recognition probably misread a digit: check the prices against the receipt.`,
+    checkPrice: 'Quantity x unit price does not match this amount: check the price.',
+    fixedPrice: 'Worked out as quantity x unit price, because that matches the receipt total.',
     photoFailed: (message) => `The photo could not be read (${message}). Try a sharper photo, or paste the text.`,
     compareFailed: (status, message) =>
       `${status === 429 ? 'Too many requests right now' : status ? `Search failed (${status})` : message}. Please try again soon; prices found so far stay.`,
@@ -176,6 +182,9 @@ const TEXT = {
     loadingOcr: '正在加载文字识别…',
     products: (n) => `${n} 件商品`,
     noItems: () => '没有找到带价格的商品。请检查文字，或自己添加商品。',
+    totalMismatch: (sum, total) => `这些价格加起来是 ${sum}，但小票上写的是 ${total}。文字识别可能读错了某个数字：请对照小票检查价格。`,
+    checkPrice: '数量 × 单价与这个金额不符：请检查价格。',
+    fixedPrice: '按数量 × 单价计算，因为这样与小票总额相符。',
     photoFailed: (message) => `无法读取照片（${message}）。请试试更清晰的照片，或粘贴文字。`,
     compareFailed: (status, message) =>
       `${status === 429 ? '目前请求过多' : status ? `搜索失败（${status}）` : message}。请稍后再试；已找到的价格会保留。`,
@@ -238,6 +247,9 @@ const TEXT = {
     loadingOcr: '正在載入文字辨識…',
     products: (n) => `${n} 件商品`,
     noItems: () => '沒有找到附價格的商品。請檢查文字，或自行新增商品。',
+    totalMismatch: (sum, total) => `這些價格加起來是 ${sum}，但收據上寫的是 ${total}。文字辨識可能讀錯了某個數字：請對照收據檢查價格。`,
+    checkPrice: '數量 × 單價與這個金額不符：請檢查價格。',
+    fixedPrice: '依數量 × 單價計算，因為這樣與收據總額相符。',
     photoFailed: (message) => `無法讀取照片（${message}）。請試試更清晰的照片，或貼上文字。`,
     compareFailed: (status, message) =>
       `${status === 429 ? '目前請求過多' : status ? `搜尋失敗（${status}）` : message}。請稍後再試；已找到的價格會保留。`,
@@ -308,6 +320,8 @@ export default function ReceiptCompare() {
   const [busy, setBusy] = useState(false)
   // id -> { name, query, candidates (as the API sent them), choiceKey }
   const [results, setResults] = useState({})
+  // The total printed on the receipt (euros), to check the prices read.
+  const [receiptTotal, setReceiptTotal] = useState(null)
   // Where the receipt is from: detected from its text, the user can change it.
   const [receiptShop, setReceiptShop] = useState(() => localStorage.getItem(SHOP_KEY) ?? '')
   // Shopping plan: at most this many shops (Infinity: no limit).
@@ -322,13 +336,15 @@ export default function ReceiptCompare() {
   }, [receiptShop])
 
   const addParsed = (raw, shop = detectShop(raw)) => {
-    const parsed = parseReceipt(raw).map((item) => ({ ...item, id: nextLocalId++ }))
+    const checked = checkReceipt(raw)
+    const parsed = checked.items.map((item) => ({ ...item, id: nextLocalId++ }))
     if (parsed.length === 0) {
       setError({ key: 'noItems', args: [] })
       return
     }
     setError(null)
     setItems(parsed)
+    setReceiptTotal(checked.total)
     setResults({})
     setReceiptShop(shop ?? '')
   }
@@ -398,6 +414,9 @@ export default function ReceiptCompare() {
   const compared = rows.filter((row) => row.candidates)
   const totals = shopTotals(compared)
   const totalPaid = rows.reduce((sum, row) => sum + row.item.paid, 0)
+  // Updates as the visitor corrects prices; gone once they add up.
+  const sumPaid = items.reduce((sum, item) => sum + (Number(item.paid) || 0), 0)
+  const totalOff = receiptTotal != null && Math.abs(sumPaid - receiptTotal) > 0.005
   // Where to buy for the lowest total. Only rows with a price paid and a
   // believable match (same size and price range, or picked by the user).
   const plan = shoppingPlan(compared, maxShops)
@@ -459,6 +478,9 @@ export default function ReceiptCompare() {
             </select>
           </label>
           <p className={styles.hint}>{t.hint}</p>
+          {totalOff && (
+            <p className={styles.totalOff} role="alert">{t.totalMismatch(formatEuro(sumPaid), formatEuro(receiptTotal))}</p>
+          )}
           <table className={styles.table}>
             <thead>
               <tr>
@@ -502,13 +524,15 @@ export default function ReceiptCompare() {
                     </td>
                     <td className={styles.num}>
                       <input
-                        className={styles.smallInput}
+                        className={`${styles.smallInput} ${raw.check ? styles.checkInput : ''}`}
                         type="number"
                         min="0"
                         step="0.01"
                         value={raw.paid}
-                        onChange={(e) => updateItem(id, { paid: e.target.value })}
+                        title={raw.check ? t.checkPrice : raw.fixed ? t.fixedPrice : undefined}
+                        onChange={(e) => updateItem(id, { paid: e.target.value, check: false, fixed: false })}
                         aria-label={t.paidEuro}
+                        aria-invalid={raw.check || undefined}
                       />
                     </td>
                     <td className={styles.match}>
@@ -574,7 +598,7 @@ export default function ReceiptCompare() {
             <button type="button" className={styles.primary} onClick={compare} disabled={busy || items.length === 0}>
               {t.compare}
             </button>
-            <button type="button" onClick={() => { setItems([]); setResults({}); setText(''); setReceiptShop('') }} disabled={busy}>
+            <button type="button" onClick={() => { setItems([]); setResults({}); setText(''); setReceiptShop(''); setReceiptTotal(null) }} disabled={busy}>
               {t.clear}
             </button>
           </div>

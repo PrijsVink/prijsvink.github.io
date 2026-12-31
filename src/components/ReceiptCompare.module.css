@@ -356,3 +356,17 @@
   justify-content: space-between;
   gap: 12px;
 }
+
+/* The prices read do not add up to the receipt total. */
+.totalOff {
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: #fff6e0;
+  color: #7a4b00;
+}
+
+/* A price to check: quantity x unit price did not match it. */
+.checkInput {
+  border-color: #d98e04;
+  background: #fff6e0;
+}
