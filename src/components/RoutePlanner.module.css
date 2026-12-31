@@ -141,3 +141,80 @@
   background: var(--bg, #fff);
   color: var(--text-h);
 }
+
+/* Saved shopping lists (localStorage only). */
+.saveForm {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.nameRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  width: 100%;
+}
+
+.nameRow input {
+  flex: 1 1 180px;
+  max-width: 360px;
+}
+
+.saved {
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.savedTitle {
+  margin: 0 0 6px;
+  font-size: 16px;
+  color: var(--text-h);
+}
+
+.savedList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.savedRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+}
+
+.savedRow:first-child {
+  border-top: 0;
+}
+
+.savedActive .savedName strong {
+  color: var(--accent);
+}
+
+.savedName {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.savedActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.saved .savedActions button {
+  min-height: 34px;
+  padding: 0 10px;
+  font-size: 14px;
+}
+
+.saved .savedActions .danger {
+  color: #b42318;
+}

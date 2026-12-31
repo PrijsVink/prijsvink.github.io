@@ -648,3 +648,70 @@
   font-weight: 400;
   white-space: nowrap;
 }
+
+/* "My supermarkets": the shop picker, collapsed by default. */
+.retailerFilter[open] > .shopSummary {
+  margin-bottom: 10px;
+}
+
+.shopSummary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 12px;
+  border: 1px solid #e2e2e2;
+  border-radius: 8px;
+  background: #fff;
+  color: #333;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  list-style: none;
+  user-select: none;
+}
+
+.shopSummary::-webkit-details-marker {
+  display: none;
+}
+
+.shopSummary::before {
+  content: '▸';
+  color: #0070f3;
+}
+
+.retailerFilter[open] > .shopSummary::before {
+  content: '▾';
+}
+
+.shopSummary:hover {
+  border-color: #0070f3;
+}
+
+.shopSummaryTitle {
+  font-weight: 600;
+}
+
+.shopSummary .selectedCount {
+  margin-left: auto;
+}
+
+.missingShops {
+  width: min(720px, 100%);
+  margin: 8px auto 0;
+  color: #696474;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+}
+
+.missingShops a {
+  color: #0070f3;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.missingShops a:hover {
+  text-decoration: underline;
+}

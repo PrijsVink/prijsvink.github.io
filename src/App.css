@@ -195,3 +195,61 @@
     padding-top: 60px;
   }
 }
+
+/* Home: the other two main uses next to the search box. */
+.home-uses {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  width: min(720px, 100%);
+  margin: 16px auto 0;
+}
+
+.home-use {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--text);
+  text-align: left;
+  text-decoration: none;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.home-use:hover,
+.home-use:focus-visible {
+  border-color: var(--accent-border);
+  background: var(--accent-bg);
+}
+
+.home-use-icon {
+  flex: none;
+  color: var(--accent);
+}
+
+.home-use-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.home-use-text strong {
+  color: var(--text-h);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+@media (max-width: 480px) {
+  .home-use {
+    flex-direction: column;
+    gap: 6px;
+    padding: 10px 12px;
+  }
+}

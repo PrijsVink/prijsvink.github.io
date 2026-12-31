@@ -10,6 +10,10 @@ import {
   searchRadius,
 } from '../lib/route'
 import { useLang } from '../lib/i18n'
+import {
+  LISTS_KEY, MAX_LISTS, MAX_NAME, countItems, defaultName, deleteList, findByName, findList, isChanged, parseStore, renameList,
+  saveList, serializeStore, setActive, sortedLists,
+} from '../lib/lists'
 import LanguageSwitch from './LanguageSwitch'
 import SiteMenu from './SiteMenu'
 
@@ -98,6 +102,26 @@ const TEXT = {
     osm: 'Winkellocaties: © OpenStreetMap-bijdragers (ODbL)',
     newSearch: 'Nieuwe lijst',
     dealHint: 'Actie bij meer stuks: pas het aantal aan om hem te gebruiken.',
+    savedTitle: 'Mijn lijsten',
+    saveList: 'Lijst opslaan',
+    saveAs: 'Naam van de lijst',
+    saveNow: 'Opslaan',
+    cancel: 'Annuleren',
+    listName: (n) => `Lijst ${n}`,
+    load: 'Openen',
+    rename: 'Naam wijzigen',
+    remove: 'Verwijderen',
+    inUse: 'in gebruik',
+    changed: 'gewijzigd',
+    saved: (name) => `Opgeslagen als "${name}".`,
+    overwriteNote: (name) => `Er is al een lijst "${name}"; die wordt vervangen.`,
+    confirmLoad: (name) => `"${name}" openen? Je huidige lijst wordt vervangen.`,
+    confirmDelete: (name) => `Lijst "${name}" verwijderen?`,
+    errName: 'Geef de lijst een naam.',
+    errText: 'De lijst is leeg.',
+    errFull: `Je kunt maximaal ${MAX_LISTS} lijsten bewaren. Verwijder er eerst een.`,
+    errTaken: 'Er is al een lijst met deze naam.',
+    storedLocal: 'Lijsten blijven alleen in deze browser; er wordt niets verstuurd.',
   },
   en: {
     title: 'Shopping route',
@@ -149,6 +173,26 @@ const TEXT = {
     osm: 'Shop locations: © OpenStreetMap contributors (ODbL)',
     newSearch: 'New list',
     dealHint: 'Offer for more items: change the quantity to use it.',
+    savedTitle: 'My lists',
+    saveList: 'Save list',
+    saveAs: 'List name',
+    saveNow: 'Save',
+    cancel: 'Cancel',
+    listName: (n) => `List ${n}`,
+    load: 'Open',
+    rename: 'Rename',
+    remove: 'Delete',
+    inUse: 'in use',
+    changed: 'changed',
+    saved: (name) => `Saved as "${name}".`,
+    overwriteNote: (name) => `A list "${name}" exists already; it will be replaced.`,
+    confirmLoad: (name) => `Open "${name}"? Your current list will be replaced.`,
+    confirmDelete: (name) => `Delete list "${name}"?`,
+    errName: 'Give the list a name.',
+    errText: 'The list is empty.',
+    errFull: `You can keep at most ${MAX_LISTS} lists. Delete one first.`,
+    errTaken: 'A list with this name exists already.',
+    storedLocal: 'Lists stay in this browser only; nothing is sent.',
   },
   'zh-Hans': {
     title: '购物路线',
@@ -200,6 +244,26 @@ const TEXT = {
     osm: '超市位置：© OpenStreetMap 贡献者 (ODbL)',
     newSearch: '新清单',
     dealHint: '多件优惠：调整数量即可享受。',
+    savedTitle: '我的清单',
+    saveList: '保存清单',
+    saveAs: '清单名称',
+    saveNow: '保存',
+    cancel: '取消',
+    listName: (n) => `清单 ${n}`,
+    load: '打开',
+    rename: '重命名',
+    remove: '删除',
+    inUse: '使用中',
+    changed: '已修改',
+    saved: (name) => `已保存为“${name}”。`,
+    overwriteNote: (name) => `已有名为“${name}”的清单，保存会替换它。`,
+    confirmLoad: (name) => `打开“${name}”？当前的清单会被替换。`,
+    confirmDelete: (name) => `删除清单“${name}”？`,
+    errName: '请给清单起个名字。',
+    errText: '清单是空的。',
+    errFull: `最多可以保存 ${MAX_LISTS} 个清单。请先删除一个。`,
+    errTaken: '已经有同名的清单了。',
+    storedLocal: '清单只保存在这个浏览器里，不会发送到任何地方。',
   },
   'zh-Hant': {
     title: '購物路線',
@@ -251,6 +315,26 @@ const TEXT = {
     osm: '超市位置：© OpenStreetMap 貢獻者 (ODbL)',
     newSearch: '新清單',
     dealHint: '多件優惠：調整數量即可使用。',
+    savedTitle: '我的清單',
+    saveList: '儲存清單',
+    saveAs: '清單名稱',
+    saveNow: '儲存',
+    cancel: '取消',
+    listName: (n) => `清單 ${n}`,
+    load: '開啟',
+    rename: '重新命名',
+    remove: '刪除',
+    inUse: '使用中',
+    changed: '已修改',
+    saved: (name) => `已儲存為「${name}」。`,
+    overwriteNote: (name) => `已有名為「${name}」的清單，儲存後會取代它。`,
+    confirmLoad: (name) => `開啟「${name}」？目前的清單會被取代。`,
+    confirmDelete: (name) => `刪除清單「${name}」？`,
+    errName: '請替清單取個名字。',
+    errText: '清單是空的。',
+    errFull: `最多可以儲存 ${MAX_LISTS} 個清單。請先刪除一個。`,
+    errTaken: '已經有同名的清單了。',
+    storedLocal: '清單只儲存在這個瀏覽器中，不會傳送到任何地方。',
   },
 }
 
@@ -282,6 +366,12 @@ export default function RoutePlanner() {
   // Messages show by what the user did last: upload or the check button.
   const [msgAt, setMsgAt] = useState('form')
   const fileRef = useRef(null)
+  // Saved lists (localStorage only). The current list text itself is kept
+  // under LIST_KEY and comes back on the next visit.
+  const [lists, setLists] = useState(() => parseStore(load(LISTS_KEY, null)))
+  const [saving, setSaving] = useState(null) // name being typed, or null
+  const [renaming, setRenaming] = useState(null) // { id, name } or null
+  const [listMsg, setListMsg] = useState(null) // { text, error }
 
   const setListSaved = (value) => {
     setList(value)
@@ -303,6 +393,58 @@ export default function RoutePlanner() {
     setMinSaving(value)
     save(SAVING_KEY, value)
     setChoice(null) // show the new best plan
+  }
+
+  const setListsSaved = (next) => {
+    setLists(next)
+    save(LISTS_KEY, serializeStore(next))
+  }
+  const listError = (code) => ({ name: t.errName, text: t.errText, full: t.errFull, taken: t.errTaken })[code]
+
+  const startSave = () => {
+    const active = findList(lists, lists.active)
+    setRenaming(null)
+    setListMsg(null)
+    setSaving(active ? active.name : defaultName(lists, t.listName))
+  }
+  const finishSave = () => {
+    const { store, error, id } = saveList(lists, saving, list)
+    if (error) return setListMsg({ text: listError(error), error: true })
+    setListsSaved(store)
+    setSaving(null)
+    setListMsg({ text: t.saved(findList(store, id).name) })
+  }
+  const openList = (saved) => {
+    const current = list.trim()
+    const unsaved = current && current !== saved.text.trim() && (!findList(lists, lists.active) || isChanged(lists, lists.active, list))
+    if (unsaved && !window.confirm(t.confirmLoad(saved.name))) return
+    setListSaved(saved.text)
+    setListsSaved(setActive(lists, saved.id))
+    setListMsg(null)
+    setError('')
+  }
+  const finishRename = () => {
+    const { store, error } = renameList(lists, renaming.id, renaming.name)
+    if (error) return setListMsg({ text: listError(error), error: true })
+    setListsSaved(store)
+    setRenaming(null)
+    setListMsg(null)
+  }
+  const removeList = (saved) => {
+    if (!window.confirm(t.confirmDelete(saved.name))) return
+    setListsSaved(deleteList(lists, saved.id))
+    if (renaming?.id === saved.id) setRenaming(null)
+    setListMsg(null)
+  }
+  // Enter in a name field saves it instead of submitting the route form.
+  const onNameKey = (done) => (event) => {
+    if (event.key === 'Enter') {
+      event.preventDefault()
+      done()
+    } else if (event.key === 'Escape') {
+      setSaving(null)
+      setRenaming(null)
+    }
   }
 
   const onFile = async (event) => {
@@ -543,9 +685,88 @@ export default function RoutePlanner() {
         <div className={styles.inputButtons}>
           <button type="button" disabled={busy} onClick={() => fileRef.current?.click()}>{t.uploadReceipt}</button>
           <input ref={fileRef} type="file" accept="image/*" className={styles.hidden} onChange={onFile} />
+          <button type="button" disabled={busy || !list.trim()} aria-expanded={saving !== null} onClick={startSave}>{t.saveList}</button>
         </div>
         {msgAt === 'upload' && messages}
         <p className={styles.privacy}>{t.photoStays}</p>
+        {saving !== null && (
+          <div className={own.saveForm}>
+            <label htmlFor="route-list-name">{t.saveAs}</label>
+            <div className={own.nameRow}>
+              <input
+                id="route-list-name"
+                className={own.address}
+                value={saving}
+                maxLength={MAX_NAME}
+                autoFocus
+                onChange={(e) => setSaving(e.target.value)}
+                onKeyDown={onNameKey(finishSave)}
+              />
+              <button type="button" className={styles.primary} onClick={finishSave}>{t.saveNow}</button>
+              <button type="button" onClick={() => setSaving(null)}>{t.cancel}</button>
+            </div>
+            {findByName(lists, saving) && findByName(lists, saving).text.trim() !== list.trim() && (
+              <p className={styles.muted}>{t.overwriteNote(findByName(lists, saving).name)}</p>
+            )}
+          </div>
+        )}
+        {listMsg && (
+          <p className={listMsg.error ? styles.error : styles.muted} role={listMsg.error ? 'alert' : 'status'}>{listMsg.text}</p>
+        )}
+        {lists.lists.length > 0 && (
+          <section className={own.saved} aria-labelledby="saved-lists-title">
+            <h2 id="saved-lists-title" className={own.savedTitle}>{t.savedTitle} <span className={styles.muted}>({lists.lists.length})</span></h2>
+            <ul className={own.savedList}>
+              {sortedLists(lists).map((saved) => {
+                const active = saved.id === lists.active
+                return (
+                  <li key={saved.id} className={active ? `${own.savedRow} ${own.savedActive}` : own.savedRow}>
+                    {renaming?.id === saved.id ? (
+                      <div className={own.nameRow}>
+                        <input
+                          className={own.address}
+                          value={renaming.name}
+                          maxLength={MAX_NAME}
+                          autoFocus
+                          aria-label={t.rename}
+                          onChange={(e) => setRenaming({ id: saved.id, name: e.target.value })}
+                          onKeyDown={onNameKey(finishRename)}
+                        />
+                        <button type="button" className={styles.primary} onClick={finishRename}>{t.saveNow}</button>
+                        <button type="button" onClick={() => setRenaming(null)}>{t.cancel}</button>
+                      </div>
+                    ) : (
+                      <>
+                        <span className={own.savedName}>
+                          <strong>{saved.name}</strong>
+                          <span className={styles.muted}>
+                            {' '}{t.confirmProducts(countItems(saved.text))}
+                            {active && ` · ${isChanged(lists, saved.id, list) ? t.changed : t.inUse}`}
+                          </span>
+                        </span>
+                        <span className={own.savedActions}>
+                          <button type="button" disabled={busy} onClick={() => openList(saved)}>{t.load}</button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSaving(null)
+                              setListMsg(null)
+                              setRenaming({ id: saved.id, name: saved.name })
+                            }}
+                          >
+                            {t.rename}
+                          </button>
+                          <button type="button" className={own.danger} onClick={() => removeList(saved)}>{t.remove}</button>
+                        </span>
+                      </>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
+            <p className={styles.muted}>{t.storedLocal}</p>
+          </section>
+        )}
 
         <label htmlFor="route-address">{t.addressLabel}</label>
         <input

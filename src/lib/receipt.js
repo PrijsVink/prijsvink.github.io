@@ -29,9 +29,10 @@ const SKIP = new RegExp(
   'i',
 )
 // A positive line that starts like this is a discount, not a product.
-const DISCOUNT_START = /^(bonus|korting|actie|prijsvoordeel|\d+e\s+gratis|\d+e\s+halve)\b/i
+// "KIES&MIX KOEK -1,07": Jumbo's mix-and-match discount.
+const DISCOUNT_START = /^(bonus|korting|actie|prijsvoordeel|kies\s*&\s*mix|\d+e\s+gratis|\d+e\s+halve)\b/i
 // Words in a discount line that say nothing about the product.
-const DISCOUNT_WORDS = new Set(['bonus', 'korting', 'actie', 'prijsvoordeel', 'gratis', 'halve', 'prijs', 'voordeel', 'box'])
+const DISCOUNT_WORDS = new Set(['bonus', 'korting', 'actie', 'prijsvoordeel', 'gratis', 'halve', 'prijs', 'voordeel', 'box', 'kies', 'mix'])
 
 // Shop names on house-brand products: "HOOGVLIET GARNALEN" and "HOOGVLIET
 // KANEELSUIS" share no product word.
@@ -206,6 +207,12 @@ function discountTarget(items, name) {
   return items[items.length - 1]
 }
 
+// Junk OCR reads after an amount: accented letters or symbols from the
+// paper edge ("1,89 àá"). A VAT code (letter or digit) stays.
+const TRAILING_JUNK = /(\d[.,]\d{2})\s+[^\p{ASCII}\s]{1,3}$/u
+const receiptLines = (text) =>
+  text.split(/\r?\n/).map((l) => fixDigits(l.replace(/\s+/g, ' ').trim()).replace(TRAILING_JUNK, '$1'))
+
 /**
  * Parse receipt text into items: { id, name, qty, paid } with paid in euros
  * for the whole line (quantity included, discounts subtracted). An item
@@ -230,7 +237,7 @@ function parseItems(text) {
   }
 
   const cleaned = []
-  const rawLines = text.split(/\r?\n/).map((l) => fixDigits(l.replace(/\s+/g, ' ').trim()))
+  const rawLines = receiptLines(text)
   // Receipts that end each line with a VAT code ("0,97 1"): OCR sometimes
   // drops the comma and the space, "0971". Put them back.
   const vatCoded = rawLines.filter((l) => /\d[.,]\d{2} [1-3]$/.test(l)).length >= 3
@@ -382,6 +389,111 @@ export function printedTotal(text) {
 }
 
 /**
+ * A bent receipt can put its amount column a line off from the names,
+ * and OCR can lose an amount or its minus sign. Without unit prices the
+ * signs are the evidence: a line that names a discount ("ACTIE GEROOKTE
+ * ZALM") must have a negative amount, a product a positive one. The
+ * amounts, in reading order, are matched to the name lines again
+ * (dynamic programming; each amount moves at most one line, the order
+ * stays). A lost minus on a discount line is put back. When exactly one
+ * name line is then left without an amount and the rest is consistent,
+ * the difference to the printed total is that amount. The result is used
+ * only when it adds up to the total; otherwise null.
+ */
+function realignBySign(text, totalCents) {
+  const lines = []
+  for (const raw of receiptLines(text)) {
+    const line = cleanStart(raw)
+    if (END_LINE.test(line) || END_LINE.test(raw.replace(/^[^\p{L}\p{N}]+/u, ''))) break
+    if (line.length >= 3) lines.push(line)
+  }
+  // Item lines: names (with or without an amount) and amount-only lines.
+  const rows = []
+  for (const line of lines) {
+    if (WEIGHT_LINE.test(line)) return null
+    if (HEADER.test(line)) {
+      rows.length = 0 // products start below the column header
+      continue
+    }
+    const m = line.match(TRAILING_PRICE)
+    const head = (m ? line.slice(0, m.index) : line).trim()
+    const amount = m ? (m[1] || m[4] || m[5] ? -1 : 1) * toCents(m[2], m[3]) : null
+    const qtyLine = QTY_TIMES_PRICE.test(head) && !/[a-z]{3,}/i.test(head.replace(QTY_TIMES_PRICE, ''))
+    const isName = !qtyLine && /[a-z]{3,}/i.test(head) && !SKIP.test(head)
+    // A line with two amounts has a unit price: the other realignment covers it.
+    if (m && TRAILING_PRICE.test(head) && !qtyLine) return null
+    rows.push({ head, amount, qtyLine, isName, discount: isName && DISCOUNT_START.test(head) })
+  }
+  const names = rows.map((r, i) => (r.isName ? i : -1)).filter((i) => i >= 0)
+  const amounts = rows.map((r, i) => (r.amount != null ? i : -1)).filter((i) => i >= 0)
+  if (names.length < 3 || amounts.length < 3) return null
+  // Score of giving amount (from row a) to name row n.
+  const score = (n, a) => {
+    if (Math.abs(n - a) > 1) return -Infinity
+    const neg = rows[a].amount < 0
+    const sign = rows[n].discount ? (neg ? 2 : 0.5) : neg ? -3 : 1
+    return sign - (n === a ? 0 : 0.2)
+  }
+  // The sign evidence must show a problem first: as read, some line
+  // breaks the rule (discount positive, product negative).
+  const broken = rows.some((r) => r.isName && r.amount != null && (r.discount ? r.amount > 0 : r.amount < 0))
+  if (!broken) return null
+  // best[i][j]: best score using the first i names and first j amounts.
+  const I = names.length
+  const J = amounts.length
+  const best = Array.from({ length: I + 1 }, () => new Array(J + 1).fill(-Infinity))
+  const step = Array.from({ length: I + 1 }, () => new Array(J + 1).fill(null))
+  best[0][0] = 0
+  for (let i = 0; i <= I; i++) {
+    for (let j = 0; j <= J; j++) {
+      const here = best[i][j]
+      if (here === -Infinity) continue
+      // Name without an amount.
+      if (i < I && here - 1 > best[i + 1][j]) { best[i + 1][j] = here - 1; step[i + 1][j] = 'name' }
+      // Amount without a name (an amount-only line such as "2 x4,59 9,18" belongs to the name above via the parser).
+      if (j < J && here - 2 > best[i][j + 1]) { best[i][j + 1] = here - 2; step[i][j + 1] = 'amount' }
+      if (i < I && j < J) {
+        const v = here + score(names[i], amounts[j])
+        if (v > best[i + 1][j + 1]) { best[i + 1][j + 1] = v; step[i + 1][j + 1] = 'pair' }
+      }
+    }
+  }
+  const given = new Map()
+  for (let i = I, j = J; i > 0 || j > 0; ) {
+    const s = step[i][j]
+    if (s === 'pair') { given.set(names[i - 1], amounts[j - 1]); i--; j-- }
+    else if (s === 'name') i--
+    else j--
+  }
+  // Every amount must be placed: a lost name line is not something to guess.
+  if (given.size !== J) return null
+  const out = []
+  const missing = []
+  for (const [i, r] of rows.entries()) {
+    if (r.qtyLine) { out.push(r.head); continue }
+    if (!r.isName) continue
+    if (!given.has(i)) { missing.push(out.length); out.push(r.head); continue }
+    let amount = rows[given.get(i)].amount
+    if (r.discount && amount > 0) amount = -amount // the minus was lost
+    if (!r.discount && amount < 0) return null
+    out.push(`${r.head} ${euros(amount)}`)
+  }
+  let items = parseItems(out.join('\n'))
+  let sum = items.reduce((t, it) => t + it.paidCents, 0)
+  if (sum !== totalCents && missing.length === 1) {
+    const rest = totalCents - sum
+    // The filled-in amount must fit its line: negative for a discount line,
+    // positive for a product.
+    const line = out[missing[0]]
+    if (DISCOUNT_START.test(line) !== rest < 0) return null
+    out[missing[0]] = `${out[missing[0]]} ${euros(rest)}`
+    items = parseItems(out.join('\n'))
+    sum = items.reduce((t, it) => t + it.paidCents, 0)
+  }
+  return sum === totalCents ? items : null
+}
+
+/**
  * Items of a receipt, checked against its printed total.
  * { items, total, sum, ok }: total and sum in euros, ok true when the
  * items add up to the total, false when not, null without a total.
@@ -404,6 +516,9 @@ export function checkReceipt(text) {
     }
   }
   if (totalCents == null || sumOf(parsed) === totalCents) return done(parsed)
+  // Receipts without unit prices (Jumbo): amounts on the wrong lines.
+  const realigned = realignBySign(text, totalCents)
+  if (realigned) return done(realigned)
   const suspects = parsed.map((it, i) => (it.check && it.unitCents ? i : -1)).filter((i) => i >= 0).slice(0, 12)
   const matches = []
   for (let mask = 1; mask < 1 << suspects.length; mask++) {

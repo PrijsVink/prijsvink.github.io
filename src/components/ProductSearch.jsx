@@ -3,6 +3,7 @@ import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import styles from './ProductSearch.module.css'
 import { shopsOfKind, supermarkets, supermarketMap } from '../supermarkets'
 import { LOCALES, useLang } from '../lib/i18n'
+import PriceHistory, { PriceHistoryToggle } from './PriceHistory'
 
 const TEXT = {
   nl: {
@@ -14,6 +15,10 @@ const TEXT = {
     searchIn: 'Zoek in supermarkten',
     clearAll: 'Alles wissen',
     selectAll: 'Alles selecteren',
+    myShops: 'Mijn supermarkten',
+    shopCount: (n, total) => `${n} van ${total} winkels`,
+    missingShops: 'Albert Heijn en PLUS staan niet in de prijzen: ze blokkeren onze crawler.',
+    missingReceipt: 'Bon van AH of PLUS checken kan wel →',
     kinds: { supermarket: 'Supermarkten', drugstore: 'Drogisterijen', webshop: 'Webshops' },
     onlyKind: (name) => `Alleen ${name.toLowerCase()} selecteren`,
     dealsTitle: 'Aanbiedingen van deze week',
@@ -47,6 +52,10 @@ const TEXT = {
     searchIn: 'Search in supermarkets',
     clearAll: 'Clear all',
     selectAll: 'Select all',
+    myShops: 'My supermarkets',
+    shopCount: (n, total) => `${n} of ${total} shops`,
+    missingShops: 'Albert Heijn and PLUS are not in the prices: they block our crawler.',
+    missingReceipt: 'You can still check an AH or PLUS receipt →',
     kinds: { supermarket: 'Supermarkets', drugstore: 'Drugstores', webshop: 'Web shops' },
     onlyKind: (name) => `Select only ${name.toLowerCase()}`,
     dealsTitle: 'Deals of the week',
@@ -80,6 +89,10 @@ const TEXT = {
     searchIn: '在以下超市中搜索',
     clearAll: '全部清除',
     selectAll: '全部选择',
+    myShops: '我的超市',
+    shopCount: (n, total) => `已选 ${n}/${total} 家`,
+    missingShops: 'Albert Heijn 和 PLUS 不在价格搜索中：它们屏蔽了我们的爬虫。',
+    missingReceipt: '但仍可核对 AH 或 PLUS 的购物小票 →',
     kinds: { supermarket: '超市', drugstore: '药妆店', webshop: '网店' },
     onlyKind: (name) => `只选择${name}`,
     dealsTitle: '本周优惠',
@@ -113,6 +126,10 @@ const TEXT = {
     searchIn: '在以下超市中搜尋',
     clearAll: '全部清除',
     selectAll: '全部選取',
+    myShops: '我的超市',
+    shopCount: (n, total) => `已選 ${n}/${total} 家`,
+    missingShops: 'Albert Heijn 和 PLUS 不在價格搜尋中：它們封鎖了我們的爬蟲。',
+    missingReceipt: '但仍可核對 AH 或 PLUS 的購物收據 →',
     kinds: { supermarket: '超市', drugstore: '藥妝店', webshop: '網路商店' },
     onlyKind: (name) => `只選取${name}`,
     dealsTitle: '本週優惠',
@@ -179,6 +196,32 @@ function SameBarcode({ item, t }) {
   )
 }
 
+// The shop picker's choice, kept in localStorage as the shops left out, so a
+// shop added later is selected by default. Nothing is sent anywhere.
+const SHOPS_KEY = 'prijsvink.shops.v1'
+
+const loadSelectedShops = () => {
+  const all = supermarkets.map((store) => store.id)
+  try {
+    const left = JSON.parse(localStorage.getItem(SHOPS_KEY))
+    if (Array.isArray(left)) {
+      const selected = all.filter((id) => !left.includes(id))
+      if (selected.length > 0) return new Set(selected) // an empty choice is no use: start with all
+    }
+  } catch {
+    // Bad data or storage blocked: all shops.
+  }
+  return new Set(all)
+}
+
+const saveSelectedShops = (selected) => {
+  try {
+    localStorage.setItem(SHOPS_KEY, JSON.stringify(supermarkets.map((store) => store.id).filter((id) => !selected.has(id))))
+  } catch {
+    // Private mode: the choice holds for this visit.
+  }
+}
+
 // A link such as /?q=hagelslag (from the price game) starts a search right away.
 const initialQuery = () => {
   try {
@@ -188,7 +231,7 @@ const initialQuery = () => {
   }
 }
 
-export default function ProductSearch() {
+export default function ProductSearch({ children }) {
   const [lang] = useLang()
   const t = TEXT[lang]
   const [searchTerm, setSearchTerm] = useState(initialQuery)
@@ -197,12 +240,12 @@ export default function ProductSearch() {
     return term ? { term, retailers: supermarkets.map((store) => store.id).sort() } : null
   })
 
-  const [selectedRetailers, setSelectedRetailers] = useState(
-    () => new Set(supermarkets.map((store) => store.id)),
-  )
+  const [selectedRetailers, setSelectedRetailers] = useState(loadSelectedShops)
+  useEffect(() => saveSelectedShops(selectedRetailers), [selectedRetailers])
 
   const loadMoreRef = useRef(null)
   const [openEan, setOpenEan] = useState(null) // `${retailer}:${ean}` of the open row
+  const [openHistory, setOpenHistory] = useState(null) // `${retailer}:${sku}` of the open price history
 
   const allSelected = selectedRetailers.size === supermarkets.length
 
@@ -427,14 +470,15 @@ export default function ProductSearch() {
           </button>
         </div>
 
-        <div className={styles.retailerFilter}>
-          <div className={styles.filterHeader}>
-            <span>
-              {t.searchIn}
-              <span className={styles.selectedCount}>
-                {selectedRetailers.size}/{supermarkets.length}
-              </span>
+        <details className={styles.retailerFilter}>
+          <summary className={styles.shopSummary}>
+            <span className={styles.shopSummaryTitle}>{t.myShops}</span>
+            <span className={styles.selectedCount}>
+              {t.shopCount(selectedRetailers.size, supermarkets.length)}
             </span>
+          </summary>
+          <div className={styles.filterHeader}>
+            <span>{t.searchIn}</span>
 
             <button
               type="button"
@@ -494,8 +538,13 @@ export default function ProductSearch() {
               )
             })}
           </div>
-        </div>
+        </details>
+        <p className={styles.missingShops}>
+          {t.missingShops} <a href="/bon/">{t.missingReceipt}</a>
+        </p>
       </form>
+
+      {children}
 
       {!activeSearch && deals.length > 0 && (
         <section className={styles.deals} aria-labelledby="deals-title">
@@ -557,6 +606,8 @@ export default function ProductSearch() {
               {filteredProducts.map((item, index) => {
                 const rowKey = `${item.retailer}:${item.ean}`
                 const open = item.ean && openEan === rowKey
+                const historyKey = `${item.retailer}:${item.sku}`
+                const historyOpen = item.sku && openHistory === historyKey
                 return (
                 <Fragment key={item.id || index}>
                 <tr className={styles.tableRow}>
@@ -599,6 +650,14 @@ export default function ProductSearch() {
                         {open ? '▾' : '▸'} {t.sameBarcode}
                       </button>
                     )}
+
+                    {item.sku && (
+                      <PriceHistoryToggle
+                        className={styles.sameButton}
+                        open={!!historyOpen}
+                        onToggle={() => setOpenHistory(historyOpen ? null : historyKey)}
+                      />
+                    )}
                   </td>
 
                   <td className={styles.storeCell}>
@@ -637,6 +696,13 @@ export default function ProductSearch() {
                   <tr className={styles.sameRow}>
                     <td colSpan={4}>
                       <SameBarcode item={item} t={t} />
+                    </td>
+                  </tr>
+                )}
+                {historyOpen && (
+                  <tr className={styles.sameRow}>
+                    <td colSpan={4}>
+                      <PriceHistory retailer={item.retailer} sku={item.sku} />
                     </td>
                   </tr>
                 )}

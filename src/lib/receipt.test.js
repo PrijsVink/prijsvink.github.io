@@ -421,9 +421,39 @@ TOTAAL 9,50`
   assert.ok(two.items.every((i) => !i.fixed))
 })
 
-test('Jumbo: amounts on the wrong lines do not add up, so the check fails', () => {
+test('Jumbo: amounts a line off are matched to their names again by sign and total', () => {
   const r = checkReceipt(JUMBO_OCR)
   assert.equal(r.total, 16.8)
+  assert.equal(r.ok, true)
+  // KIES&MIX -1,07 (lost by OCR) comes off the biscuits above it; the
+  // salmon is 2 x 4,59 with 1 free; the oven dish 6,29 - 1,57.
+  assert.deepEqual(r.items.map((i) => [i.name.replace(/\W+$/, ''), i.qty, i.paid]), [
+    ['JUMBO LEMON CH CAKE', 1, 2.19],
+    ['JUMBO SPIJSBROODJES', 1, 1.89],
+    ['JUMBO ADVOCAATSPRITS', 1, 0.92],
+    ['CHEETOS CHIPITO 125G', 1, 2.49],
+    ['JUMBO GER NOORS ZALM', 2, 4.59],
+    ['OVENSCHOTEL PIRI PIR', 1, 4.72],
+  ])
+})
+
+test('no realignment when the signs give no reason, even if the total is off', () => {
+  // A misread amount, but every discount is negative: nothing to move.
+  const r = checkReceipt(`OMSCHRIJVING BEDRAG
+JUMBO MELK 1,19
+JUMBO KAAS 3,49
+ACTIE KAAS -0,50
+JUMBO BROOD 2,19
+Totaal 6,47`)
+  assert.equal(r.ok, false)
+  assert.deepEqual(r.items.map((i) => i.paid), [1.19, 2.99, 2.19])
+})
+
+test('a filled-in amount must fit its line: no negative amount on a product line', () => {
+  // As JUMBO_OCR, but the line that lost its amount is a product, and the
+  // remainder is negative: rejected instead of hiding it in a product.
+  const text = JUMBO_OCR.replace('KIES&MIX KOEK', 'JUMBO KOEKJES')
+  const r = checkReceipt(text)
   assert.equal(r.ok, false)
 })
 
