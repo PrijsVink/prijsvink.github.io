@@ -10,6 +10,8 @@ const PROVIDER_NAMES = { google: 'Google', github: 'GitHub' }
 const ROLE = {
   nl: { user: 'gebruiker', supporter: 'supporter', writer: 'schrijver', moderator: 'moderator', admin: 'beheerder' },
   en: { user: 'user', supporter: 'supporter', writer: 'writer', moderator: 'moderator', admin: 'admin' },
+  'zh-Hans': { user: '用户', supporter: '支持者', writer: '作者', moderator: '版主', admin: '管理员' },
+  'zh-Hant': { user: '使用者', supporter: '支持者', writer: '作者', moderator: '版主', admin: '管理員' },
 }
 
 const TEXT = {
@@ -25,6 +27,7 @@ const TEXT = {
     or: 'of',
     with: (name) => `Inloggen met ${name}`,
     privacy: 'We bewaren je e-mailadres en wanneer je inlogt. Geen trackers, geen nieuwsbrief zonder dat je erom vraagt. Je kunt je account altijd verwijderen.',
+    privacyLink: 'Privacy',
     loading: 'Laden…',
     signedInAs: 'Ingelogd als',
     role: 'Rol',
@@ -61,6 +64,7 @@ const TEXT = {
     or: 'or',
     with: (name) => `Sign in with ${name}`,
     privacy: 'We store your email address and when you sign in. No trackers, no newsletter unless you ask for one. You can delete your account at any time.',
+    privacyLink: 'Privacy',
     loading: 'Loading…',
     signedInAs: 'Signed in as',
     role: 'Role',
@@ -84,6 +88,80 @@ const TEXT = {
       'no verified email': 'That account has no confirmed email address.',
     },
     error: (msg) => `Something went wrong: ${msg}`,
+  },
+  'zh-Hans': {
+    title: '账户',
+    lead: '登录或创建账户。无需密码：我们会通过电子邮件给你发送登录链接，你也可以用已有的账户登录。',
+    leadSocial: '用你已有的账户登录或创建账户。无需密码。',
+    emailLabel: '电子邮件地址',
+    sendLink: '发送登录链接',
+    sending: '正在发送…',
+    sent: (email) => `请查收电子邮件：我们已向 ${email} 发送登录链接。链接 15 分钟内有效。`,
+    devLink: '测试模式：在这里打开链接',
+    or: '或',
+    with: (name) => `用 ${name} 登录`,
+    privacy: '我们保存你的电子邮件地址和登录时间。没有追踪器，除非你要求，否则不发送新闻邮件。你可以随时删除你的账户。',
+    privacyLink: '隐私',
+    loading: '加载中…',
+    signedInAs: '已登录为',
+    role: '角色',
+    since: '注册时间',
+    nameLabel: '名字（可选）',
+    save: '保存',
+    saved: '已保存。',
+    linked: '已关联',
+    logout: '退出登录',
+    export: '下载我的数据',
+    danger: '删除账户',
+    deleteInfo: '你的账户、关联的登录方式和会话会立即被清除。此操作无法撤销。',
+    deleteConfirm: '确定吗？你的账户将被永久删除。',
+    deleted: '你的账户已删除。',
+    soon: '即将推出：保存清单和收藏、价格提醒。',
+    write: '写一篇博客文章 →',
+    errors: {
+      'invalid email': '该电子邮件地址无效。',
+      'too many requests': '尝试次数过多。请一小时后再试。',
+      'email failed': '电子邮件无法发送。请稍后再试。',
+      'no verified email': '该账户没有已验证的电子邮件地址。',
+    },
+    error: (msg) => `出错了：${msg}`,
+  },
+  'zh-Hant': {
+    title: '帳戶',
+    lead: '登入或建立帳戶。不需要密碼：我們會用電子郵件寄給你登入連結，你也可以用現有的帳戶登入。',
+    leadSocial: '用你現有的帳戶登入或建立帳戶。不需要密碼。',
+    emailLabel: '電子郵件地址',
+    sendLink: '寄送登入連結',
+    sending: '寄送中…',
+    sent: (email) => `請查看電子郵件：我們已將登入連結寄到 ${email}。連結 15 分鐘內有效。`,
+    devLink: '測試模式：在這裡開啟連結',
+    or: '或',
+    with: (name) => `使用 ${name} 登入`,
+    privacy: '我們會儲存你的電子郵件地址和登入時間。沒有追蹤器，除非你要求，否則不寄送電子報。你可以隨時刪除你的帳戶。',
+    privacyLink: '隱私',
+    loading: '載入中…',
+    signedInAs: '目前登入',
+    role: '角色',
+    since: '加入時間',
+    nameLabel: '名稱（選填）',
+    save: '儲存',
+    saved: '已儲存。',
+    linked: '已連結',
+    logout: '登出',
+    export: '下載我的資料',
+    danger: '刪除帳戶',
+    deleteInfo: '你的帳戶、連結的登入方式和工作階段會立即清除。此動作無法復原。',
+    deleteConfirm: '確定嗎？你的帳戶將被永久刪除。',
+    deleted: '你的帳戶已刪除。',
+    soon: '即將推出：儲存清單和收藏、價格提醒。',
+    write: '撰寫部落格文章 →',
+    errors: {
+      'invalid email': '這個電子郵件地址無效。',
+      'too many requests': '嘗試次數過多。請一小時後再試。',
+      'email failed': '電子郵件無法寄出。請稍後再試。',
+      'no verified email': '這個帳戶沒有已驗證的電子郵件地址。',
+    },
+    error: (msg) => `發生錯誤：${msg}`,
   },
 }
 
@@ -124,7 +202,8 @@ export default function AccountPage() {
     setError('')
     setNotice('')
     try {
-      const result = await sendLink(email.trim(), lang, '/account/')
+      // The sign-in email exists in Dutch and English only: Chinese gets English.
+      const result = await sendLink(email.trim(), lang === 'nl' ? 'nl' : 'en', '/account/')
       setNotice(t.sent(email.trim()))
       setDevLink(result.dev_link ?? '')
     } catch (e) {
@@ -139,7 +218,8 @@ export default function AccountPage() {
     setBusy(true)
     setError('')
     try {
-      setMe(await updateMe({ display_name: name, lang }))
+      // The API stores 'nl' or 'en' only (the email language): Chinese gets English.
+      setMe(await updateMe({ display_name: name, lang: lang === 'nl' ? 'nl' : 'en' }))
       setNotice(t.saved)
     } catch (e) {
       show(e)
@@ -226,7 +306,7 @@ export default function AccountPage() {
             </>
           )}
           {messages}
-          <p className={styles.privacy}>{t.privacy} <a href="/privacy/">Privacy</a></p>
+          <p className={styles.privacy}>{t.privacy} <a href="/privacy/">{t.privacyLink}</a></p>
         </section>
       )}
 

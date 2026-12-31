@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import styles from './FeedbackForm.module.css'
 import { API_BASE } from '../supermarkets'
-import { useLang } from '../lib/i18n'
+import { LOCALES, useLang } from '../lib/i18n'
 import { MAX_CONTACT, MAX_MESSAGE, errorKey, fromPage, loadTurnstile } from '../lib/feedback'
 import LanguageSwitch from './LanguageSwitch'
 import SiteMenu from './SiteMenu'
@@ -53,6 +53,52 @@ const TEXT = {
     privacy: 'We store your message, the contact if you fill it in, and the page you came from. No IP address. The spam check is by Cloudflare Turnstile.',
     privacyLink: 'Privacy',
   },
+  'zh-Hans': {
+    title: '意见反馈',
+    lead: '发现了错误、有商品信息不对，或者有什么想法？请告诉我们。每条留言我们都会看。',
+    message: '你的留言',
+    messageHint: '哪里出了问题，或者你希望看到什么？',
+    contact: '电子邮件或其他联系方式（选填，如需回复）',
+    send: '发送',
+    sending: '发送中…',
+    loading: '正在加载表单…',
+    thanks: '感谢你的反馈！',
+    thanksReply: '我们已收到你的留言，会通过你留下的联系方式回复。',
+    thanksNoReply: '我们已收到你的留言。',
+    again: '再发一条留言',
+    back: '返回',
+    off: '反馈表单暂时无法使用，请稍后再试。',
+    widgetFailed: '垃圾信息检查无法加载。请检查网络连接并重新加载页面。',
+    invalid: '你的留言为空或太长。',
+    captchaFailed: '垃圾信息检查未通过，请重试。',
+    tooMany: '你发送的留言太多了，请一小时后再试。',
+    failed: '发送失败，请稍后再试。',
+    privacy: '我们会保存你的留言、你填写的联系方式（如有）以及你来自的页面。不保存 IP 地址。垃圾信息检查由 Cloudflare Turnstile 提供。',
+    privacyLink: '隐私',
+  },
+  'zh-Hant': {
+    title: '意見回饋',
+    lead: '發現錯誤、商品資訊有誤，或有任何想法？請告訴我們。每則留言我們都會閱讀。',
+    message: '你的留言',
+    messageHint: '哪裡出了問題，或你希望看到什麼？',
+    contact: '電子郵件或其他聯絡方式（選填，如需回覆）',
+    send: '送出',
+    sending: '送出中…',
+    loading: '正在載入表單…',
+    thanks: '感謝你的回饋！',
+    thanksReply: '我們已收到你的留言，會透過你留下的聯絡方式回覆。',
+    thanksNoReply: '我們已收到你的留言。',
+    again: '再送出一則留言',
+    back: '返回',
+    off: '回饋表單暫時無法使用，請稍後再試。',
+    widgetFailed: '垃圾訊息檢查無法載入。請檢查網路連線並重新載入頁面。',
+    invalid: '你的留言是空的或太長。',
+    captchaFailed: '垃圾訊息檢查未通過，請再試一次。',
+    tooMany: '你送出的留言太多了，請一小時後再試。',
+    failed: '送出失敗，請稍後再試。',
+    privacy: '我們會保存你的留言、你填寫的聯絡方式（如有）以及你來自的頁面。不保存 IP 位址。垃圾訊息檢查由 Cloudflare Turnstile 提供。',
+    privacyLink: '隱私',
+  },
 }
 
 export default function FeedbackForm() {
@@ -85,7 +131,8 @@ export default function FeedbackForm() {
       if (!live || !box.current) return
       widget.current = turnstile.render(box.current, {
         sitekey: siteKey,
-        language: lang,
+        // Turnstile knows zh-CN and zh-TW, not zh-Hans / zh-Hant.
+        language: lang.startsWith('zh') ? LOCALES[lang] : lang,
         callback: (value) => setToken(value),
         'expired-callback': () => setToken(''),
         'error-callback': () => setToken(''),

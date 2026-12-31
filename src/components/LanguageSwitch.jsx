@@ -1,13 +1,15 @@
 import styles from './LanguageSwitch.module.css'
 import { useLang } from '../lib/i18n'
 
-const LABEL = { nl: 'Taal', en: 'Language' }
+const LABEL = { nl: 'Taal', en: 'Language', 'zh-Hans': '语言', 'zh-Hant': '語言' }
 const OPTIONS = [
   { id: 'nl', short: 'NL', name: 'Nederlands' },
   { id: 'en', short: 'EN', name: 'English' },
+  { id: 'zh-Hans', short: '简', name: '简体中文' },
+  { id: 'zh-Hant', short: '繁', name: '繁體中文' },
 ]
 
-/** Two small buttons, NL and EN. The choice is saved for every page. */
+/** Small buttons: NL, EN, 简 (Simplified), 繁 (Traditional). The choice is saved for every page. */
 export default function LanguageSwitch({ className = '' }) {
   const [lang, setLang] = useLang()
   return (

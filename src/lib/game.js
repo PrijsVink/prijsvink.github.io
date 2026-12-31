@@ -53,9 +53,14 @@ export function gameState(guesses, price) {
 const SQUARES = { win: '🟩', hot: '🟨', warm: '🟧', cold: '🟥' }
 const ARROWS = { win: '✅', higher: '⬆️', lower: '⬇️' }
 
-const SHARE_TITLE = { nl: 'PrijsVink Raad de prijs', en: 'PrijsVink Guess the price' }
+const SHARE_TITLE = {
+  nl: 'PrijsVink Raad de prijs',
+  en: 'PrijsVink Guess the price',
+  'zh-Hans': 'PrijsVink 猜价格',
+  'zh-Hant': 'PrijsVink 猜價格',
+}
 
-/** Spoiler-free text to share, in Dutch ('nl') or English ('en'). */
+/** Spoiler-free text to share, in Dutch ('nl'), English ('en'), 'zh-Hans' or 'zh-Hant'; Dutch for an unknown language. */
 export function shareText(number, results, won, lang = 'nl') {
   const score = won ? `${results.length}/${MAX_GUESSES}` : `X/${MAX_GUESSES}`
   const lines = results.map((r) => `${SQUARES[r.heat]}${ARROWS[r.direction]}`)

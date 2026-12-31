@@ -1,12 +1,13 @@
 // Fuel prices page (/tanken/): labels, formatting and the API query.
 // Fuel codes match the API (api/src/fuel.rs) and the scraper (base.FUEL_CODES).
+import { LOCALES } from './i18n.js'
 
 export const FUELS = [
-  { code: 'euro95', nl: 'Euro95 (E10)', en: 'Euro95 (E10)' },
-  { code: 'diesel', nl: 'Diesel', en: 'Diesel' },
-  { code: 'superplus98', nl: 'Superplus 98 (E5)', en: 'Superplus 98 (E5)' },
-  { code: 'lpg', nl: 'LPG', en: 'LPG' },
-  { code: 'hvo100', nl: 'HVO100', en: 'HVO100' },
+  { code: 'euro95', nl: 'Euro95 (E10)', en: 'Euro95 (E10)', 'zh-Hans': 'Euro95 (E10)', 'zh-Hant': 'Euro95 (E10)' },
+  { code: 'diesel', nl: 'Diesel', en: 'Diesel', 'zh-Hans': '柴油', 'zh-Hant': '柴油' },
+  { code: 'superplus98', nl: 'Superplus 98 (E5)', en: 'Superplus 98 (E5)', 'zh-Hans': 'Superplus 98 (E5)', 'zh-Hant': 'Superplus 98 (E5)' },
+  { code: 'lpg', nl: 'LPG', en: 'LPG', 'zh-Hans': 'LPG', 'zh-Hant': 'LPG' },
+  { code: 'hvo100', nl: 'HVO100', en: 'HVO100', 'zh-Hans': 'HVO100', 'zh-Hant': 'HVO100' },
 ]
 
 export const FUEL_CHAINS = { tinq_nl: 'TinQ', tango_nl: 'Tango', supertank_nl: 'SuperTank' }
@@ -57,10 +58,10 @@ export function formatChecked(iso, now = new Date()) {
   return sameDay ? time : `${date.toLocaleDateString('nl-NL', { day: '2-digit', month: '2-digit' })} ${time}`
 }
 
-/** "2026-12-21" -> "21 dec." (nl) / "21 Dec" (en); unchanged when it is not a date. */
+/** "2026-12-21" -> "21 dec." (nl) / "21 Dec" (en) / "12月21日" (zh); unchanged when it is not a date. */
 export function formatDay(day, lang = 'nl') {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(day ?? '')
   if (!match) return day ?? ''
   const date = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-  return date.toLocaleDateString(lang === 'en' ? 'en-GB' : 'nl-NL', { day: 'numeric', month: 'short' })
+  return date.toLocaleDateString(LOCALES[lang] ?? LOCALES.nl, { day: 'numeric', month: 'short' })
 }

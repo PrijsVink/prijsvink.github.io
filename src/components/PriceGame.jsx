@@ -45,6 +45,7 @@ const TEXT = {
     lost: 'Helaas, niet geraden.',
     priceWas: (shop) => `De prijs bij ${shop} was `,
     perKg: (price) => ` (${price} per kg)`,
+    stop: '.',
     copied: 'Gekopieerd!',
     share: 'Deel je score',
     compare: 'Vergelijk dit product →',
@@ -70,6 +71,7 @@ const TEXT = {
     lost: 'Sorry, you did not get it.',
     priceWas: (shop) => `The price at ${shop} was `,
     perKg: (price) => ` (${price} per kg)`,
+    stop: '.',
     copied: 'Copied!',
     share: 'Share your score',
     compare: 'Compare this product →',
@@ -79,6 +81,58 @@ const TEXT = {
     wins: 'Won',
     streak: 'Streak',
     maxStreak: 'Longest streak',
+  },
+  'zh-Hans': {
+    hint: { higher: '再高一点', lower: '再低一点', win: '猜对了！' },
+    heat: { hot: '非常接近', warm: '比较接近', cold: '差得远', win: '' },
+    title: '猜价格',
+    lead: `每天一件超市商品。在 ${MAX_GUESSES} 次内猜出价格。误差在 5% 以内就算猜对。`,
+    loadError: '无法加载今天的商品，请稍后再试。',
+    loading: '正在加载今天的商品…',
+    todayLabel: '今天的商品',
+    badPrice: '请输入价格，例如 2,49',
+    guessLabel: (n) => `你的猜测（第 ${n} 次，共 ${MAX_GUESSES} 次）`,
+    guess: '猜',
+    won: (n) => `猜对了！用了 ${n} 次。`,
+    lost: '很遗憾，没有猜中。',
+    priceWas: (shop) => `${shop} 的价格是 `,
+    perKg: (price) => `（每公斤 ${price}）`,
+    stop: '。',
+    copied: '已复制！',
+    share: '分享你的成绩',
+    compare: '比较这件商品 →',
+    tomorrow: '明天会有新商品。',
+    score: '你的成绩',
+    played: '已玩局数',
+    wins: '胜率',
+    streak: '连胜',
+    maxStreak: '最长连胜',
+  },
+  'zh-Hant': {
+    hint: { higher: '再高一點', lower: '再低一點', win: '猜對了！' },
+    heat: { hot: '非常接近', warm: '有點接近', cold: '差很遠', win: '' },
+    title: '猜價格',
+    lead: `每天一件超市商品。在 ${MAX_GUESSES} 次內猜出價格。誤差在 5% 以內就算猜對。`,
+    loadError: '無法載入今天的商品，請稍後再試。',
+    loading: '正在載入今天的商品…',
+    todayLabel: '今天的商品',
+    badPrice: '請輸入價格，例如 2,49',
+    guessLabel: (n) => `你的猜測（第 ${n} 次，共 ${MAX_GUESSES} 次）`,
+    guess: '猜',
+    won: (n) => `猜對了！用了 ${n} 次。`,
+    lost: '很可惜，沒有猜中。',
+    priceWas: (shop) => `${shop} 的價格是 `,
+    perKg: (price) => `（每公斤 ${price}）`,
+    stop: '。',
+    copied: '已複製！',
+    share: '分享你的成績',
+    compare: '比較這件商品 →',
+    tomorrow: '明天會有新商品。',
+    score: '你的成績',
+    played: '已玩局數',
+    wins: '勝率',
+    streak: '連勝',
+    maxStreak: '最長連勝',
   },
 }
 
@@ -234,7 +288,7 @@ export default function PriceGame() {
               </p>
               <p>
                 {t.priceWas(shopName)}<strong>{formatEuro(product.price)}</strong>
-                {product.price_per_kg ? t.perKg(formatEuro(product.price_per_kg)) : ''}.
+                {product.price_per_kg ? t.perKg(formatEuro(product.price_per_kg)) : ''}{t.stop}
               </p>
               <div className={styles.actions}>
                 <button type="button" className={styles.primary} onClick={share}>
