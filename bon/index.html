@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="nl" data-title-nl="Check je kassabon | Waar zijn je boodschappen het goedkoopst? – PrijsVink" data-title-en="Check your receipt | Where are your groceries cheapest? – PrijsVink">
+<html lang="nl" data-title-nl="Check je kassabon | Waar zijn je boodschappen het goedkoopst? – PrijsVink" data-title-en="Check your receipt | Where are your groceries cheapest? – PrijsVink" data-title-zh-hans="核对购物小票 | 哪里买菜最便宜？ – PrijsVink" data-title-zh-hant="核對購物收據 | 哪裡買菜最便宜？ – PrijsVink">
   <head>
     <meta charset="UTF-8" />
     <script>
@@ -7,13 +7,15 @@
       // translate an English page from Dutch. Same rule as src/lib/i18n.js.
       try {
         var lang = localStorage.getItem('prijsvink.lang.v1')
-        if (lang !== 'nl' && lang !== 'en') {
+        if (['nl', 'en', 'zh-Hans', 'zh-Hant'].indexOf(lang) < 0) {
           var list = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || '']
-          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl' : 'en'
+          var first = String(list[0] || '').toLowerCase()
+          lang = Array.prototype.some.call(list, function (l) { return /^nl/i.test(l) }) ? 'nl'
+            : /^zh(-|$)/.test(first) ? (/-(hant|tw|hk|mo)(-|$)/.test(first) && !/-hans(-|$)/.test(first) ? 'zh-Hant' : 'zh-Hans') : 'en'
         }
         var root = document.documentElement
         root.lang = lang
-        document.title = root.getAttribute('data-title-' + lang) || document.title
+        document.title = root.getAttribute('data-title-' + lang.toLowerCase()) || root.getAttribute('data-title-' + (lang === 'nl' ? 'nl' : 'en')) || document.title
       } catch (e) {}
     </script>
     <link rel="icon" type="image/png" href="/favicon.png" />
@@ -29,13 +31,13 @@
     <meta property="og:description" content="Maak een foto van je kassabon en zie per product waar het goedkoper is." />
     <meta property="og:image" content="https://www.prijsvink.xyz/PrijsVink-og-logo.png" />
     <meta property="og:locale" content="nl_NL" />
-    <script type="module" crossorigin src="/assets/bon-DYXmKtOO.js"></script>
-    <link rel="modulepreload" crossorigin href="/assets/SiteMenu-Ddi6kkEi.js">
+    <script type="module" crossorigin src="/assets/bon-C9oiGpru.js"></script>
+    <link rel="modulepreload" crossorigin href="/assets/SiteMenu-8aFq8C7O.js">
     <link rel="modulepreload" crossorigin href="/assets/ProductSearch.module-DixkovFW.js">
     <link rel="modulepreload" crossorigin href="/assets/supermarkets-DGRkqI91.js">
     <link rel="modulepreload" crossorigin href="/assets/ReceiptCompare.module-BuVgkSnk.js">
     <link rel="modulepreload" crossorigin href="/assets/receipt-D93kIJRY.js">
-    <link rel="modulepreload" crossorigin href="/assets/receiptOcr-BKy8jaCZ.js">
+    <link rel="modulepreload" crossorigin href="/assets/receiptOcr-CwHPG4x7.js">
     <link rel="stylesheet" crossorigin href="/assets/SiteMenu-CI9RR0aK.css">
     <link rel="stylesheet" crossorigin href="/assets/ProductSearch-BVEJQFUK.css">
     <link rel="stylesheet" crossorigin href="/assets/ReceiptCompare-D3PPv9fc.css">
