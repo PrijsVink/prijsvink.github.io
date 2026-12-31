@@ -133,6 +133,7 @@
 }
 
 .limit select {
+  width: 100%; /* the longest option ("Automatisch (winkels tot 7,0 km)") must fit */
   font: inherit;
   font-size: 16px;
   padding: 8px 10px;
